@@ -49,3 +49,7 @@ h1,h2,h3,p{margin:0}h1,h2{font-family:var(--serif);font-weight:400;letter-spacin
 /* Six-item navigation: collapse before desktop labels crowd the header. */
 @media(min-width:1001px) and (max-width:1190px){.topbar{gap:15px}.topbar nav{gap:14px}.topbar nav a{font-size:13px}}
 @media(max-width:1000px){.topbar{height:72px}.menu{display:flex}.topbar nav{display:none;position:absolute;top:72px;left:0;right:0;z-index:20;background:#fff;padding:12px 24px 20px;border-bottom:1px solid var(--line);box-shadow:0 10px 20px #102f3418}.topbar nav.open{display:flex;flex-direction:column;align-items:stretch;gap:0}.topbar nav a{padding:12px 0;font-size:16px;border-bottom:1px solid var(--line)}}
+
+/* Extra laboratory navigation. Switch to the existing accessible dropdown earlier to avoid overflow. */
+@media(min-width:1121px){.topbar nav{gap:clamp(12px,1.25vw,19px)}.topbar nav a{font-size:13px}}
+@media(min-width:821px) and (max-width:1120px){.topbar{height:76px}.menu{display:flex}.topbar nav{display:none;position:absolute;top:76px;left:0;right:0;z-index:20;background:#fff;padding:12px 24px 20px;border-bottom:1px solid var(--line);box-shadow:0 10px 20px #102f3418}.topbar nav.open{display:flex;flex-direction:column;align-items:stretch;gap:0}.topbar nav a{padding:12px 0;font-size:16px;border-bottom:1px solid var(--line)}}
