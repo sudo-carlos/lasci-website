@@ -1,0 +1,30 @@
+/* Learning guidance and export tools; no change to the numerical models. */
+.learning-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:start;gap:23px;margin-top:25px;margin-bottom:3px}
+.learning-summary,.learning-challenge{min-width:0;border:1px solid #d3e2db;border-radius:10px;background:#f3f8f5;padding:14px 16px;color:#31554e}
+.learning-summary strong{display:block;margin:7px 0 4px;color:#1c514b;font-size:15px}
+.learning-summary p,.learning-challenge p{font-size:15px;line-height:1.5;color:#425d57;margin:0;overflow-wrap:anywhere}
+.learning-level{display:inline-flex;width:max-content;max-width:100%;font-weight:740;font-size:12px;padding:4px 8px;border-radius:5px;background:#e0ebe4;color:#285d53;line-height:1.4;overflow-wrap:anywhere}
+.learning-challenge summary{font-size:15px;font-weight:740;cursor:pointer;color:#244e47;line-height:1.5;padding:4px 0}
+.learning-challenge p{margin:7px 0 0}.learning-export-jump{margin:0;align-self:center;text-align:center;max-width:24ch}
+.lab-level-filter{display:flex;gap:9px;flex-wrap:wrap;align-items:center;padding:15px 0 16px;width:100%;grid-column:1/-1}
+.lab-level-filter strong{font-size:15px;color:#31554e;margin-right:5px}
+.lab-level-filter button{font:inherit;font-size:14px;font-weight:700;min-height:42px;padding:8px 14px;background:white;border:1px solid #c8dcd3;border-radius:7px;color:#235f59;cursor:pointer;line-height:1.3;overflow-wrap:anywhere}
+.lab-level-filter button:hover{background:#e5f0e9}.lab-level-filter button[aria-pressed=true]{background:#195e58;color:white;border-color:#195e58}
+.lab-experiment-card[hidden]{display:none!important}
+.lab-experiment-card[data-level] .learning-level{margin-top:8px;margin-bottom:0}
+.lab-card-main .catalog-objective{font-size:14px;padding:8px 10px;background:#f1f7f3;border-radius:5px;margin:5px 0 12px;color:#355a51;line-height:1.45}
+.catalog-objective strong{font-size:inherit}
+.lab-export-panel{padding-top:22px;padding-bottom:35px;scroll-margin-top:20px}
+.lab-export-inner{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:28px;align-items:center;border:1px solid #d2e3db;border-radius:13px;background:#f1f7f3;padding:24px}
+.lab-export-inner h2{font-size:clamp(28px,3vw,38px);line-height:1.1}
+.lab-export-inner p{font-size:15px;line-height:1.55;color:#3b5a53;margin-top:10px}
+.lab-export-options{display:grid;gap:12px;min-width:0}
+.lab-export-options>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 10px;align-items:end}
+.lab-export-options label{grid-column:1/-1;font-size:14px;font-weight:720;color:#244f47}
+.lab-export-options select{min-width:0;width:100%;height:46px;font-size:15px;padding:8px 10px;border:1px solid #bcd2c8;background:white;border-radius:6px;color:#244f47}
+.lab-export-options .button{min-height:46px;white-space:normal;line-height:1.25;text-align:center;font-size:14px;max-width:100%}
+#lab-export-status{font-size:14px;min-height:20px;margin:0;color:#164f47}
+@media(max-width:980px){.learning-panel{grid-template-columns:1fr 1fr;gap:12px}.learning-export-jump{grid-column:1/-1;justify-self:start;max-width:none}.lab-export-inner{grid-template-columns:1fr;gap:17px}}
+@media(max-width:560px){.learning-panel{grid-template-columns:1fr;margin-top:18px;gap:9px}.learning-summary,.learning-challenge{padding:12px 14px}.lab-export-inner{padding:17px;gap:15px}.lab-export-options>div{grid-template-columns:1fr}.lab-export-options .button{width:100%}.lab-level-filter strong{width:100%}.lab-level-filter button{font-size:13px;padding:7px 10px}}
+/* Long translated control labels must wrap inside narrow porous-media panels. */
+@media(max-width:600px){.por-driving .lab-segmented{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;min-width:0}.por-driving .lab-segmented button{min-width:0;white-space:normal;overflow-wrap:anywhere;hyphens:auto;min-height:44px;line-height:1.25}.por-scenes button span{min-width:0;max-width:100%;overflow-wrap:anywhere;hyphens:auto;white-space:normal}}

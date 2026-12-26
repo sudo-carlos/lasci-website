@@ -97,4 +97,10 @@ new IntersectionObserver(e=>{visible=e[0].isIntersecting;syncAnimation();if(visi
 document.addEventListener('visibilitychange',syncAnimation);
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',e=>{if(e.matches){playing=false;renderPlay();syncAnimation();}});
 synchronize();update();
+const pipeRow=s=>({shape:s.g.shape,D_h_m:s.g.dh,area_m2:s.g.A,length_m:s.L,velocity_m_s:s.U,flow_m3_s:s.Q,density_kg_m3:s.rho,viscosity_Pa_s:s.mu,roughness_m:s.eps,minor_loss_coefficient:s.Kminor,Re:s.re,relative_roughness:s.rr,regime:s.f.regime,f_Darcy_low:s.f.low,f_Darcy_high:s.f.high,pressure_loss_low_Pa:s.total?.[0],pressure_loss_high_Pa:s.total?.[1],head_low_m:s.head?.[0],head_high_m:s.head?.[1],power_low_W:s.power?.[0],power_high_W:s.power?.[1]});
+window.LaSCILabData={id:'pipe',legend:id=>id==='pipeSection'&&S&&['laminar','turbulent'].includes(S.f.regime)?{title:'u/U',min:'0',max:'2.25',palette}:null,datasets:[
+{id:'condition',label:['Condição de operação','Operating point'],read:()=>S?[pipeRow(S)]:[]},
+{id:'sections',label:['Comparação de geometrias','Shape comparison'],read:()=>rows.map(r=>({comparison_basis:basis,...pipeRow(r)}))},
+{id:'pressure',label:['Perfil de pressão','Pressure profile'],read:()=>S?.total?[...Array.from({length:121},(_,i)=>({axial_distance_m:S.L*i/120,location:'upstream_of_outlet_local_loss',pressure_low_Pa:S.minor+S.distributed[0]*(1-i/120),pressure_high_Pa:S.minor+S.distributed[1]*(1-i/120)})),{axial_distance_m:S.L,location:'downstream_of_outlet_local_loss',pressure_low_Pa:0,pressure_high_Pa:0}]:[]},
+{id:'moody',label:['Curvas de Moody','Moody curves'],read:()=>{if(!S||!chartBounds)return[];const {xmin,xmax}=chartBounds,curve=(from,to,fn,regime,rr)=>Array.from({length:121},(_,i)=>{const Re=10**(Math.log10(from)+(Math.log10(to)-Math.log10(from))*i/120);return {shape:S.g.shape,regime,relative_roughness:rr,Re,f_Darcy:fn(Re)}});let r=curve(10**xmin,2300,v=>S.g.Po/v,'laminar',null);if(S.rr<=.05)r.push(...curve(4000,10**xmax,v=>M.colebrook(v,S.rr),'turbulent',S.rr));return r}}]};
 })();

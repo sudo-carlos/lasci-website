@@ -183,4 +183,9 @@ new IntersectionObserver(e=>{S.visible=e[0].isIntersecting;if(S.visible)drawFram
 document.addEventListener('visibilitychange',syncFrame);
 function tick(now){raf=0;if(!canAnimate()){previous=0;return}const dt=previous?Math.min(.05,(now-previous)/1000):0;previous=now;S.fraction=Math.min(1,S.fraction+dt/9);drawFrame();if(canAnimate())raf=requestAnimationFrame(tick);else previous=0;}
 syncInputs();calculate();syncFrame();
+const settleInput=()=>({diameter_m:S.p.d,rho_particle_kg_m3:S.p.rhoP,rho_fluid_kg_m3:S.p.rhoF,viscosity_Pa_s:S.p.mu});
+window.LaSCILabData={id:'settling',datasets:[
+{id:'terminal',label:['Comparação de velocidades terminais','Terminal velocity comparison'],read:()=>solutions.map(r=>({...settleInput(),model:M.MODELS[r.id].name,selected:r.id===S.id,valid:r.valid,terminal_velocity_m_s:r.valid?r.v:null,Re:r.valid?r.re:null,drag_coefficient:r.valid?r.cd:null,t95_s:r.valid?r.t95:null,Archimedes:r.Ar}))},
+{id:'velocity',label:['Série temporal de velocidade','Velocity time series'],read:()=>solutions.filter(r=>r.valid).flatMap(r=>Array.from({length:211},(_,j)=>{const time_s=duration*j/210;return {...settleInput(),model:M.MODELS[r.id].name,time_s,axial_velocity_m_s:M.at(r,time_s).v,terminal_velocity_m_s:r.v}}))},
+{id:'drag',label:['Curvas de arrasto','Drag curves'],read:()=>{const {xmin}=dragPlotRange();return M.IDS.flatMap(id=>Array.from({length:191},(_,i)=>{const Re=10**(xmin+(Math.log10(M.MODELS[id].max)-xmin)*i/190);return {model:M.MODELS[id].name,Re,drag_coefficient:M.cd(id,Re)}}))}}]};
 })();

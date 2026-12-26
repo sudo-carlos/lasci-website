@@ -375,4 +375,7 @@ new IntersectionObserver(e=>{state.visible=e[0].isIntersecting;if(state.visible)
 document.addEventListener('visibilitychange',syncFrame);
 function frame(now){raf=0;if(!canAnimate()){lastFrame=0;return}const dt=lastFrame?Math.min(.06,(now-lastFrame)/1000):0;lastFrame=now;state.time+=dt;advanceVisual(dt);drawSim();raf=requestAnimationFrame(frame)}
 syncInputs();refresh();syncFrame();
+window.LaSCILabData={id:'two-phase',datasets:[
+{id:'condition',label:['Condição de operação','Operating point'],read:()=>['horizontal','vertical'].map(o=>{const r=current[o];return {orientation:o,J_G_m_s:state.gas,J_L_m_s:state.liquid,D_mm:state.diameter,L_over_D:state.length,regime_code:r?.id,h_over_D:r?.h,liquid_area_fraction:r?.liquidArea,Re_G:r?.reG,Re_L:r?.reL}})},
+{id:'map',label:['Malha do mapa de regimes','Regime map grid'],read:()=>{makeGrid();const {grid,nx,ny}=cached;return grid.map((regime_code,k)=>({orientation:state.orientation,D_mm:state.diameter,L_over_D:state.length,J_G_m_s:10**(log(V.gMin)+(log(V.gMax)-log(V.gMin))*((k%nx+.5)/nx)),J_L_m_s:10**(log(V.lMax)-(log(V.lMax)-log(V.lMin))*((Math.floor(k/nx)+.5)/ny)),regime_code}))}}]};
 })();
