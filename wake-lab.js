@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const M=window.WakeCases;if(!M)return;
+const I=window.LaSCII18n,M=window.WakeCases;if(!M)return;
 const $=id=>document.getElementById(id),clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const SHAPES={circle:{pt:'Cilindro circular',en:'Circular cylinder'},square:{pt:'Quadrado',en:'Square'},diamond:{pt:'Quadrado rotacionado',en:'Rotated square'},'tri-tip':{pt:'Triângulo · vértice a montante',en:'Triangle · apex upstream'},'tri-base':{pt:'Triângulo · base a montante',en:'Triangle · base upstream'}};
 const FIELDS={
@@ -7,18 +7,18 @@ const FIELDS={
  vel:{channel:1,pt:'Magnitude da velocidade',en:'Velocity magnitude',unit:'|u|/U',min:0,max:1.8,palette:[[21,46,63],[32,87,117],[54,148,156],[167,210,191],[248,226,164]]},
  pressure:{channel:2,pt:'Coeficiente de pressão',en:'Pressure coefficient',unit:'Cₚ',min:-2.5,max:2.5,palette:[[35,76,149],[112,166,207],[247,248,236],[222,150,95],[164,72,48]]}
 };
-let S={shape:'circle',re:100,field:'vort',frame:90,start:90,speed:1,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,lang:document.documentElement.lang==='en'?'en':'pt',visible:true};
+let S={shape:'circle',re:100,field:'vort',frame:90,start:90,speed:1,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,lang:I.lang,visible:true};
 let data=null,active=M.cases['circle-100'],version=0,last=0,signalGeom=null;const cache=new Map();
 const scratch=document.createElement('canvas');scratch.width=M.width;scratch.height=M.height;const sc=scratch.getContext('2d'),render=sc.createImageData(M.width,M.height);
-const L=(pt,en)=>S.lang==='en'?en:pt,shapeName=k=>SHAPES[k][S.lang];
-function fmt(v,n=3){if(!Number.isFinite(v))return '—';if(v!==0&&Math.abs(v)<.001)return new Intl.NumberFormat(S.lang==='en'?'en-US':'pt-BR',{maximumSignificantDigits:n}).format(v);return new Intl.NumberFormat(S.lang==='en'?'en-US':'pt-BR',{maximumSignificantDigits:n}).format(v)}
+const L=(pt,en)=>I.t(pt,en),shapeName=k=>I.pair(SHAPES[k]);
+function fmt(v,n=3){if(!Number.isFinite(v))return '—';if(v!==0&&Math.abs(v)<.001)return new Intl.NumberFormat(I.locale(),{maximumSignificantDigits:n}).format(v);return new Intl.NumberFormat(I.locale(),{maximumSignificantDigits:n}).format(v)}
 function colorAt(palette,q){const z=clamp(q,0,1)*(palette.length-1),i=Math.min(palette.length-2,Math.floor(z)),u=z-i;return palette[i].map((x,j)=>Math.round(x+(palette[i+1][j]-x)*u))}
 const LUT={};for(const [k,f] of Object.entries(FIELDS)){LUT[k]=Array.from({length:256},(_,v)=>colorAt(f.palette,clamp(v/252,0,1)))}
 function syncButtons(){
  document.querySelectorAll('[data-shape]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.shape===S.shape)));
  document.querySelectorAll('[data-re]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.re)===S.re)));
  document.querySelectorAll('[data-field]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.field===S.field)));
- $('wakeSpeed').value=String(S.speed);const b=$('wakePlay');b.dataset.pt=S.paused?'Reproduzir':'Pausar';b.dataset.en=S.paused?'Play':'Pause';b.textContent=b.dataset[S.lang];b.setAttribute('aria-pressed',String(S.paused));
+ $('wakeSpeed').value=String(S.speed);const b=$('wakePlay');b.dataset.pt=S.paused?'Reproduzir':'Pausar';b.dataset.en=S.paused?'Play':'Pause';b.textContent=I.t(b.dataset.pt,b.dataset.en);b.setAttribute('aria-pressed',String(S.paused));
 }
 async function atlas(meta){
  const key=meta.shape+'-'+meta.re;
@@ -48,7 +48,7 @@ $('wakeDeveloped').addEventListener('click',()=>{S.frame=90;S.start=90;S.paused=
 $('wakeTimeSlider').addEventListener('input',()=>{S.frame=Number($('wakeTimeSlider').value);S.start=0;S.paused=true;syncButtons();drawView();drawSignal()});
 $('wakeSpeed').addEventListener('change',()=>{S.speed=Number($('wakeSpeed').value)});
 document.querySelectorAll('[data-guide]').forEach(b=>b.addEventListener('click',async()=>{const guide=b.dataset.guide;S.field='vort';S.shape=guide==='shape'?'diamond':'circle';S.re=guide==='steady'?20:100;await loadCase(true);if(guide==='shedding'){S.frame=0;S.start=0;drawView();drawSignal()}$('wake-title').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}));
-function renderScale(){const f=FIELDS[S.field];$('wakeFieldLabel').textContent=f[S.lang];$('wakeMin').textContent=fmt(f.min);$('wakeMax').textContent=fmt(f.max);$('wakeFieldUnit').textContent=f.unit;$('wakeScale').style.background='linear-gradient(90deg,'+f.palette.map(x=>'rgb('+x.join(',')+')').join(',')+')'}
+function renderScale(){const f=FIELDS[S.field];$('wakeFieldLabel').textContent=I.pair(f);$('wakeMin').textContent=fmt(f.min);$('wakeMax').textContent=fmt(f.max);$('wakeFieldUnit').textContent=f.unit;$('wakeScale').style.background='linear-gradient(90deg,'+f.palette.map(x=>'rgb('+x.join(',')+')').join(',')+')'}
 function renderStats(){
  $('wakeRe').textContent=String(S.re);$('wakeSt').textContent=active.st===null?'—':fmt(active.st,4);$('wakeCd').textContent=fmt(active.cd,4);$('wakeRms').textContent=fmt(active.rms,3);$('wakeCaseLabel').textContent=shapeName(S.shape)+' · Re = '+S.re;
  const t=$('wakeCompare');t.replaceChildren();
@@ -57,7 +57,7 @@ function renderStats(){
   const th=document.createElement('th');th.scope='row';const b=document.createElement('button');b.type='button';b.textContent=shapeName(id);b.addEventListener('click',()=>choose(id,S.re));th.append(b);tr.append(th);
   for(const v of [m.st,m.cd,m.rms]){const td=document.createElement('td');td.textContent=fmt(v,3);tr.append(td)}t.append(tr);
  }
- $('wakeInsight').textContent=active.st===null?L('Não foi detectado desprendimento periódico coerente na janela final. O sinal transversal é pequeno ou não possui ciclos suficientes para estimar St.','No coherent periodic shedding was detected in the final window. The transverse signal is small or contains too few cycles to estimate St.'):L('Nesta simulação foram identificados '+active.cycles+' ciclos completos na janela final. O número de Strouhal estimado é '+fmt(active.st,4)+'. O valor depende do confinamento e da malha.','This simulation resolved '+active.cycles+' full cycles in the final window. The estimated Strouhal number is '+fmt(active.st,4)+'. The value depends on confinement and grid resolution.');
+ $('wakeInsight').textContent=active.st===null?L('Não foi detectado desprendimento periódico coerente na janela final. O sinal transversal é pequeno ou não possui ciclos suficientes para estimar St.','No coherent periodic shedding was detected in the final window. The transverse signal is small or contains too few cycles to estimate St.'):I.format("Nesta simulação foram identificados {0} ciclos completos na janela final. O número de Strouhal estimado é {1}. O valor depende do confinamento e da malha.","This simulation resolved {0} full cycles in the final window. The estimated Strouhal number is {1}. The value depends on confinement and grid resolution.",[active.cycles,fmt(active.st,4)]);
  renderScale();
 }
 function fit(id){const cv=$(id),r=cv.getBoundingClientRect(),w=Math.max(1,Math.round(r.width)),h=Math.max(1,Math.round(r.height)),dpr=Math.min(devicePixelRatio||1,2);if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return {c,w,h}}
@@ -117,7 +117,7 @@ function drawSignal(){
  text(c,'t* = tU/D',l+pw/2,h-11,{align:'center',font:'650 12px system-ui'});c.save();c.translate(12,t+ph/2);c.rotate(-Math.PI/2);text(c,'v/U',0,0,{align:'center',font:'650 12px system-ui'});c.restore();signalGeom={l,pw,t,ph};
 }
 $('wakeSignal').addEventListener('pointerup',e=>{if(!signalGeom)return;const r=e.currentTarget.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(x<signalGeom.l||x>signalGeom.l+signalGeom.pw||y<signalGeom.t||y>signalGeom.t+signalGeom.ph)return;S.frame=clamp(Math.round(130*(x-signalGeom.l)/signalGeom.pw),0,130);S.start=0;S.paused=true;syncButtons();drawView();drawSignal()});
-window.addEventListener('lasci-language',e=>{S.lang=e.detail==='en'?'en':'pt';syncButtons();renderStats();drawView();drawSignal();if(!data)$('wakeLoading').textContent=L('Carregando a simulação…','Loading the simulation…')});
+window.addEventListener('lasci-language',e=>{S.lang=e.detail;syncButtons();renderStats();drawView();drawSignal();if(!data)$('wakeLoading').textContent=L('Carregando a simulação…','Loading the simulation…')});
 const motion=matchMedia('(prefers-reduced-motion: reduce)');motion.addEventListener('change',()=>{if(motion.matches){S.paused=true;syncButtons()}});
 for(const id of ['wakeView','wakeSignal'])new ResizeObserver(()=>id==='wakeView'?drawView():drawSignal()).observe($(id));
 new IntersectionObserver(e=>{S.visible=e[0].isIntersecting;if(S.visible){drawView();drawSignal()}}).observe($('wakeView'));

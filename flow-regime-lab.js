@@ -1,12 +1,12 @@
 /* LaSCI interactive flow laboratory. Canvas illustration and maps rendered locally, without external dependencies. */
 (()=>{
 "use strict";
-const M=window.FlowRegimeModel;
+const I=window.LaSCII18n,M=window.FlowRegimeModel;
 if(!M||!document.getElementById('regimeMap'))return;
 const $=id=>document.getElementById(id);
 const V=M.DOMAIN, F=M.FLUID, log=Math.log10, clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const state={orientation:'horizontal',gas:.5,liquid:.1,diameter:60,length:128,
- lang:document.documentElement.lang==='en'?'en':'pt',paused:matchMedia('(prefers-reduced-motion: reduce)').matches,
+ lang:I.lang,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,
  time:0,visible:true};
 const names={
  SS:{pt:'Estratificado liso',en:'Smooth stratified',shortPt:['Estratificado','liso'],shortEn:['Smooth','stratified'],color:'#d3e9f3',edge:'#507b93',
@@ -39,8 +39,8 @@ const map=$('regimeMap'),anim=$('flowAnimation');
 const mapCtx=map.getContext('2d'),simCtx=anim.getContext('2d');
 let cached={key:null,grid:null,candidates:{},labels:{}},mapGeometry=null,layout=null,lastFrame=0,current={horizontal:null,vertical:null};
 const range={gas:[V.gMin,V.gMax],liquid:[V.lMin,V.lMax]};
-function localized(pt,en){return state.lang==='en'?en:pt}
-function fmt(x,d=3){return new Intl.NumberFormat(state.lang==='en'?'en-US':'pt-BR',{maximumSignificantDigits:d}).format(x)}
+function localized(pt,en){return I.t(pt,en)}
+function fmt(x,d=3){return new Intl.NumberFormat(I.locale(),{maximumSignificantDigits:d}).format(x)}
 function inputNumber(x){return String(Number(x.toPrecision(4)))}
 function toSlider(value,kind){const [a,b]=range[kind];return Math.round((log(value)-log(a))/(log(b)-log(a))*1000)}
 function fromSlider(value,kind){const [a,b]=range[kind];return Number((10**(log(a)+(log(b)-log(a))*value/1000)).toPrecision(4))}
@@ -97,7 +97,7 @@ function renderMap(){
  }c.stroke();
  c.textAlign='center';c.textBaseline='middle';c.fillStyle='#20433f';
  for(const [id,loc] of Object.entries(cached.labels)){
-  if(loc.d<2)continue;let lines=compact||loc.d<8?[id]:names[id][state.lang==='en'?'shortEn':'shortPt'];
+  if(loc.d<2)continue;let lines=compact||loc.d<8?[id]:(I.lang==='pt'?names[id].shortPt:I.lang==='en'?names[id].shortEn:I.t(names[id].shortPt.join(' '),names[id].shortEn.join(' ')).split(/\s+/));
   const font=compact?10:12;c.font='700 '+font+'px system-ui,sans-serif';
   let xx=left+(loc.i+.5)*dx, yy=top+(loc.j+.5)*dy;
   // Keep the representative point marker from obscuring its region label when space permits.
@@ -314,8 +314,8 @@ function drawSim(){
 function renderLegend(){
  const container=$('regimeLegend');container.replaceChildren();
  for (const id of cached.ids){
-  const button=document.createElement('button');button.type='button';button.dataset.regime=id;const swatch=document.createElement('i');swatch.className='lab-legend-swatch';swatch.style.backgroundColor=names[id].color;swatch.setAttribute('aria-hidden','true');const label=document.createElement('span');label.textContent=names[id][state.lang];button.append(swatch,label);
-  button.setAttribute('aria-pressed',String(current[state.orientation].id===id));button.setAttribute('aria-label',localized('Explorar exemplo de ','Explore example of ')+names[id][state.lang]);button.disabled=!cached.candidates[id];
+  const button=document.createElement('button');button.type='button';button.dataset.regime=id;const swatch=document.createElement('i');swatch.className='lab-legend-swatch';swatch.style.backgroundColor=names[id].color;swatch.setAttribute('aria-hidden','true');const label=document.createElement('span');label.textContent=I.pair(names[id]);button.append(swatch,label);
+  button.setAttribute('aria-pressed',String(current[state.orientation].id===id));button.setAttribute('aria-label',I.format('Explorar exemplo de {0}','Explore example of {0}',[I.pair(names[id])]));button.disabled=!cached.candidates[id];
   button.addEventListener('click',()=>{const q=cached.candidates[id];if(q)setVelocities(q[0],q[1])});
   container.append(button)
  }
@@ -323,13 +323,13 @@ function renderLegend(){
 function renderStatus(){
  const r=current[state.orientation],name=names[r.id]||names.NA;
  $('mapModel').textContent=state.orientation==='horizontal'?'Taitel & Dukler (1976)':'Taitel et al. (1980)';
- $('regimeName').textContent=name[state.lang];$('regimeDot').style.backgroundColor=name.color;$('regimeDescription').textContent=name[state.lang==='en'?'enDesc':'ptDesc'];
+ $('regimeName').textContent=I.pair(name);$('regimeDot').style.backgroundColor=name.color;$('regimeDescription').textContent=I.t(name.ptDesc,name.enDesc);
  $('resultOrientation').textContent=state.orientation==='horizontal'?localized('Horizontal · 0°','Horizontal · 0°'):localized('Vertical ascendente · 90°','Upward vertical · 90°');
- $('horizontalResult').textContent=names[current.horizontal.id][state.lang];$('verticalResult').textContent=names[current.vertical.id][state.lang];
+ $('horizontalResult').textContent=I.pair(names[current.horizontal.id]);$('verticalResult').textContent=I.pair(names[current.vertical.id]);
  $('compareHorizontal').classList.toggle('active',state.orientation==='horizontal');$('compareVertical').classList.toggle('active',state.orientation==='vertical');
  $('mixtureValue').textContent=fmt(state.gas+state.liquid,4)+' m/s';$('gasFraction').textContent=fmt(100*state.gas/(state.gas+state.liquid),4)+' %';
  $('transitionWarning').hidden=!M.nearTransition(state.orientation,state.gas,state.liquid,state.diameter,state.length);
- const pause=$('motionToggle');pause.dataset.pt=state.paused?'Reproduzir':'Pausar';pause.dataset.en=state.paused?'Play':'Pause';pause.textContent=pause.dataset[state.lang];pause.setAttribute('aria-pressed',String(state.paused));$('motionStatus').textContent=state.paused?localized('Animação pausada','Animation paused'):localized('Animação esquemática','Schematic animation');
+ const pause=$('motionToggle');pause.dataset.pt=state.paused?'Reproduzir':'Pausar';pause.dataset.en=state.paused?'Play':'Pause';pause.textContent=I.t(pause.dataset.pt,pause.dataset.en);pause.setAttribute('aria-pressed',String(state.paused));$('motionStatus').textContent=state.paused?localized('Animação pausada','Animation paused'):localized('Animação esquemática','Schematic animation');
  for(const b of $('regimeLegend').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.regime===r.id));
 }
 function refresh(){
@@ -365,7 +365,7 @@ document.querySelectorAll('[data-explore]').forEach(b=>b.addEventListener('click
  if(b.dataset.explore==='length'){state.orientation='vertical';state.gas=1.1;state.liquid=.4;state.length=32}
  syncInputs();refresh();$('work-title').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
 }));
-window.addEventListener('lasci-language',e=>{state.lang=e.detail==='en'?'en':'pt';renderLegend();syncInputs();refresh()});
+window.addEventListener('lasci-language',e=>{state.lang=e.detail;renderLegend();syncInputs();refresh()});
 const motion=matchMedia('(prefers-reduced-motion: reduce)');motion.addEventListener('change',()=>{if(motion.matches){state.paused=true;renderStatus();drawSim()}});
 new ResizeObserver(()=>{renderMap();drawSim()}).observe(map);
 new ResizeObserver(drawSim).observe(anim);

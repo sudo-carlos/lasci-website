@@ -1,16 +1,16 @@
 (()=>{"use strict";
-const M=window.SettlingModel;if(!M)return;
+const I=window.LaSCII18n,M=window.SettlingModel;if(!M)return;
 const $=id=>document.getElementById(id),clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
-const S={lang:document.documentElement.lang==='en'?'en':'pt',p:{d:250e-6,rhoP:2650,rhoF:998.2,mu:.001002},id:'bl',fluid:'water',fraction:0,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,visible:true};
+const S={lang:I.lang,p:{d:250e-6,rhoP:2650,rhoF:998.2,mu:.001002},id:'bl',fluid:'water',fraction:0,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,visible:true};
 const fields={diam:[10,20000,'d',1e-6],rhoP:[50,20000,'rhoP',1],rhoF:[.5,1500,'rhoF',1],mu:[1e-5,2,'mu',1]};
 let solutions=[],active=null,duration=1,previous=0;
-const L=(pt,en)=>S.lang==='en'?en:pt;
+const L=(pt,en)=>I.t(pt,en);
 function fmt(x,d=4){
  if(x===null||!Number.isFinite(x))return '—';
  if(x!==0&&(Math.abs(x)<.0001||Math.abs(x)>=1e6)){
-  const [m,e]=x.toExponential(d-1).split('e');return new Intl.NumberFormat(S.lang==='en'?'en-US':'pt-BR',{maximumSignificantDigits:d}).format(Number(m))+'e'+String(Number(e));
+  const [m,e]=x.toExponential(d-1).split('e');return new Intl.NumberFormat(I.locale(),{maximumSignificantDigits:d}).format(Number(m))+'e'+String(Number(e));
  }
- return new Intl.NumberFormat(S.lang==='en'?'en-US':'pt-BR',{maximumSignificantDigits:d}).format(x);
+ return new Intl.NumberFormat(I.locale(),{maximumSignificantDigits:d}).format(x);
 }
 function timeFmt(t){if(t===null||!Number.isFinite(t))return '—';if(t>0&&t<.001)return fmt(t*1e6)+' µs';if(t>0&&t<1)return fmt(t*1000)+' ms';return fmt(t)+' s'}
 function valFor(k){const [,,prop,s]=fields[k];return S.p[prop]/s}
@@ -171,10 +171,10 @@ function drawFrame(){
  $('forceDownVal').textContent=active?fmt(down)+' N':'—';$('forceUpVal').textContent=active?fmt(up)+' N':'—';
  $('forceNetVal').textContent=active?fmt(down-up)+' N':'—';
  $('forceBalance').hidden=!active;
- const play=$('settlePlay');play.dataset.pt=S.paused||S.fraction>=1?'Reproduzir':'Pausar';play.dataset.en=S.paused||S.fraction>=1?'Play':'Pause';play.textContent=play.dataset[S.lang];
+ const play=$('settlePlay');play.dataset.pt=S.paused||S.fraction>=1?'Reproduzir':'Pausar';play.dataset.en=S.paused||S.fraction>=1?'Play':'Pause';play.textContent=I.t(play.dataset.pt,play.dataset.en);
  drawParticle();drawVelocity();
 }
-window.addEventListener('lasci-language',e=>{S.lang=e.detail==='en'?'en':'pt';syncInputs();render()});
+window.addEventListener('lasci-language',e=>{S.lang=e.detail;syncInputs();render()});
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');reduced.addEventListener('change',()=>{if(reduced.matches){S.paused=true;drawFrame()}});
 for(const id of ['particleView','velocityChart','dragChart'])new ResizeObserver(()=>{if(id==='dragChart')drawDrag();else drawFrame()}).observe($(id));
 new IntersectionObserver(e=>{S.visible=e[0].isIntersecting;if(S.visible)drawFrame()}).observe($('particleView'));

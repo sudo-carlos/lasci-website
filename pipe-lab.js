@@ -1,8 +1,8 @@
 (()=>{'use strict';
-const M=window.PipeModel,$=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)],clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const I=window.LaSCII18n,M=window.PipeModel,$=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)],clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const N={circle:['Circular','Circular'],square:['Quadrada','Square'],rectangle:['Retangular','Rectangular'],triangle:['Triangular equilátera','Equilateral triangular'],annulus:['Anular concêntrica','Concentric annular']},R={laminar:['Laminar','Laminar'],turbulent:['Turbulento','Turbulent'],transition:['Transição','Transition'],outside:['Fora do domínio','Outside domain']};
 let shape='circle',basis='dh',S,rows,sectionCache=null,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,phase=0,raf=0,last=0,visible=false;
-const en=()=>document.documentElement.lang==='en',tr=(a,b)=>en()?b:a,tx=(a)=>a[en()?1:0],fmt=(x,n=3)=>!Number.isFinite(x)?'—':((Math.abs(x)<.0001&&x!==0)||Math.abs(x)>=1e7?x.toExponential(2).replace('.',en()?'.':','):new Intl.NumberFormat(en()?'en-US':'pt-BR',{maximumSignificantDigits:n}).format(x));
+const tr=(a,b)=>I.t(a,b),tx=(a)=>I.t(a[0],a[1]),fmt=(x,n=3)=>!Number.isFinite(x)?'—':((Math.abs(x)<.0001&&x!==0)||Math.abs(x)>=1e7?x.toExponential(2).replace('.',I.decimalMark()):new Intl.NumberFormat(I.locale(),{maximumSignificantDigits:n}).format(x));
 const metrics=['pipeRe','pipeF','pipeQ','pipeDP','pipeHead','pipePower','pipePo'];
 function range(a,scale=1,n=4){if(!a)return'—';const lo=fmt(a[0]*scale,n),hi=fmt(a[1]*scale,n);return lo===hi?lo:lo+'–'+hi;}
 const specs={pipeD:[10,300,true],pipeAspect:[.2,1,false],pipeRatio:[.15,.8,false],pipeU:[.001,8,true],pipeL:[.5,100,true],pipeEps:[0,.5,false],pipeMinor:[0,20,false]};
@@ -91,7 +91,7 @@ function drawPressure(){if(!S)return;const t=setup('pipePressure');if(!t)return;
 }
 function animate(ts){raf=0;if(!playing||!visible||document.hidden)return;let dt=last?Math.min(.05,(ts-last)/1000):0;last=ts;phase=(phase+dt*(.12+.09*Math.log10(1+100*(S?.U||.5))))%500;drawPressure();raf=requestAnimationFrame(animate);}
 let debounce=0;const resize=()=>{cancelAnimationFrame(debounce);debounce=requestAnimationFrame(()=>{drawMoody();drawSection();drawPressure();});};new ResizeObserver(resize).observe($('pipeMoody'));new ResizeObserver(resize).observe($('pipeSection'));new ResizeObserver(resize).observe($('pipePressure'));
-new MutationObserver(()=>update()).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+window.addEventListener('lasci-language',update);
 function syncAnimation(){last=0;if(playing&&visible&&!document.hidden){if(!raf)raf=requestAnimationFrame(animate);}else if(raf){cancelAnimationFrame(raf);raf=0;}}
 new IntersectionObserver(e=>{visible=e[0].isIntersecting;syncAnimation();if(visible)drawPressure();}).observe($('pipePressure'));
 document.addEventListener('visibilitychange',syncAnimation);
