@@ -134,3 +134,13 @@
 .lab-velocity{margin-top:13px}
 .lab-controls-card>.lab-caption{margin-top:9px}
 @media(max-width:550px){.lab-controls-card{padding:14px 12px}.lab-experiment-hero>.shell{padding-bottom:22px}.lab-workspace{padding-top:25px}}
+
+/* Scientific notation rendered locally with native MathML and embedded LaTeX source. */
+.lab-fluid-table{margin:18px auto 10px;text-align:center}
+.lab-fluid-table table{text-align:center}
+.lab-fluid-table th,.lab-fluid-table td{text-align:center}
+.lab-fluid-table p{text-align:center}
+.lab-equations{padding:14px 12px;display:grid;justify-items:center;gap:13px;overflow-x:auto}
+.lab-equations math{display:block;max-width:none;margin:0;color:#214b46;font-size:clamp(1rem,1.65vw,1.3rem);font-family:math,"Cambria Math","STIX Two Math",serif;min-width:max-content}
+.lab-equations math annotation{display:none}
+@media(max-width:550px){.lab-equations{justify-items:start}.lab-equations math{margin-inline:auto;font-size:1rem}}

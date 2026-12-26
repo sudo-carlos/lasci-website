@@ -119,81 +119,181 @@ function renderMap(){
  c.save();c.translate(compact?11:14,top+ph/2);c.rotate(-Math.PI/2);c.fillText(localized('J_L · Água (m/s)','J_L · Water (m/s)'),0,0);c.restore();
 }
 const rr=(ctx,x,y,w,h,r)=>{r=Math.min(r,w/2,h/2);ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath()};
-function pathFill(ctx,coords,fill,outline=null){
- ctx.beginPath();ctx.moveTo(coords[0][0],coords[0][1]);for(let i=1;i<coords.length;i++)ctx.lineTo(coords[i][0],coords[i][1]);ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(outline){ctx.strokeStyle=outline;ctx.lineWidth=1.25;ctx.stroke()}
-}
 const frac=x=>x-Math.floor(x);
 function rnd(seed){return frac(Math.sin(seed*12.9898+78.233)*43758.5453123)}
 function arrow(ctx,x1,y1,x2,y2,color,sz=6){
  const a=Math.atan2(y2-y1,x2-x1);ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-sz*Math.cos(a-.5),y2-sz*Math.sin(a-.5));ctx.lineTo(x2-sz*Math.cos(a+.5),y2-sz*Math.sin(a+.5));ctx.closePath();ctx.fill();
 }
-function ellipse(ctx,x,y,rx,ry,fill,stroke){
- ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=.7;ctx.stroke()}
+// Qualitative, advected level-set illustrations. Signed phase fields are blended,
+// not the rendered pictures: interfaces grow, connect and break up without ghosting.
+// They are deliberately independent of the steady-state regime classifier.
+const fieldCanvas=document.createElement('canvas'),fieldCtx=fieldCanvas.getContext('2d');
+let visual=null,fieldBuffer=null,combined=null,scratch=null;
+const CAP=.19, clampField=v=>clamp(v,-CAP,CAP);
+function retargetVisual(){
+ const r=current[state.orientation];if(!r)return;
+ const target={id:r.id,h:clamp(r.h??.5,.035,.965),gas:state.gas,liquid:state.liquid};
+ if(!visual||visual.orientation!==state.orientation||state.paused){
+  visual={orientation:state.orientation,weights:{[r.id]:1},target,h:target.h,gas:target.gas,liquid:target.liquid,phase:visual?.phase??0};
+ }else visual.target=target;
+}
+function advanceVisual(dt){
+ if(!visual)return;
+ const t=visual.target,a=1-Math.exp(-dt/0.32),b=1-Math.exp(-dt/0.48);
+ for(const id of Object.keys(visual.weights)){
+  visual.weights[id]*=1-b;
+  if(visual.weights[id]<.0005)delete visual.weights[id];
+ }
+ visual.weights[t.id]=(visual.weights[t.id]||0)+b;
+ const sum=Object.values(visual.weights).reduce((s,v)=>s+v,0);
+ for(const id of Object.keys(visual.weights))visual.weights[id]/=sum;
+ visual.h+=(t.h-visual.h)*a;
+ visual.gas=Math.exp(Math.log(visual.gas)+(Math.log(t.gas)-Math.log(visual.gas))*a);
+ visual.liquid=Math.exp(Math.log(visual.liquid)+(Math.log(t.liquid)-Math.log(visual.liquid))*a);
+ // A bounded aesthetic speed in pipe diameters per second, not a physical timescale.
+ visual.phase+=dt*(.26+.30*Math.log10(1+10*visual.gas)+.21*Math.log10(1+8*visual.liquid));
+}
+function buildField(out,id,nx,ny,aspect,v,time){
+ const vertical=v.orientation==='vertical',dx=aspect/nx,dy=1/ny,phase=v.phase;
+ out.fill(-CAP);
+ function shape(cx,cy,rx,ry,kind='ellipse',seed=0,subtract=false){
+  const pad=CAP+.06,ix0=Math.max(0,Math.floor((cx-rx-pad)/dx)),ix1=Math.min(nx-1,Math.ceil((cx+rx+pad)/dx));
+  const iy0=Math.max(0,Math.floor((cy-ry-pad+.5)/dy)),iy1=Math.min(ny-1,Math.ceil((cy+ry+pad+.5)/dy));
+  for(let j=iy0;j<=iy1;j++){
+   const y=(j+.5)*dy-.5-cy;
+   for(let i=ix0;i<=ix1;i++){
+    const x=(i+.5)*dx-cx;
+    let d;
+    if(kind==='capsule'){
+     // Taylor bubbles have a rounded leading nose, flatter trailing end and a liquid film.
+     const nose=ry*(x>0?1.0:.54),ax=Math.max(0,Math.abs(x)-(rx-nose));
+     const ratio=Math.sqrt((ax/nose)**2+(y/ry)**2);
+     d=(1-ratio)*ry;
+    }else{
+     const xx=x/rx,yy=y/ry,rr=Math.sqrt(xx*xx+yy*yy);
+     let contour=1;
+     if(kind==='churn'){
+      const angle=Math.atan2(yy,xx);
+      contour+=.19*Math.sin(3*angle+seed+time*2.1)+.10*Math.sin(5*angle-time*1.5+seed);
+     }
+     d=(contour-rr)*Math.min(rx,ry);
+    }
+    const k=j*nx+i;
+    out[k]=subtract?Math.min(out[k],clampField(-d)):Math.max(out[k],clampField(d));
+   }
+  }
+ }
+ // Stable spatial indices keep individual bubbles coherent as they enter and leave the pipe.
+ function train(spacing,offset,fn){
+  const first=Math.floor((-offset-phase)/spacing)-2,last=Math.ceil((aspect-offset-phase)/spacing)+2;
+  for(let i=first;i<=last;i++)fn(i,i*spacing+offset+phase);
+ }
+ if(id==='SS'||id==='SW'){
+  const level=.5-v.h;
+  const amp=id==='SW'?Math.min(.125,.50*Math.min(v.h,1-v.h)):.003;
+  for(let i=0;i<nx;i++){
+   const u=(i+.5)*dx-phase;
+   const wave=amp*(.72*Math.sin(u*6.0)+.22*Math.sin(u*11.4+.8)+.06*Math.sin(u*20.1-time*1.7));
+   for(let j=0;j<ny;j++)out[j*nx+i]=clampField(level+wave-((j+.5)*dy-.5));
+  }
+ }else if(id==='A'){
+  const film=.075+.055*clamp(log(1+v.liquid)/log(21),0,1),bottom=vertical?film:film*1.65;
+  for(let i=0;i<nx;i++){
+   const u=(i+.5)*dx-phase*1.15;
+   const top=-.5+film+.020*Math.sin(u*10)+.009*Math.sin(u*24+.6);
+   const low=.5-bottom-.026*Math.sin(u*8.8+1.2)-.012*Math.sin(u*19);
+   for(let j=0;j<ny;j++){const y=(j+.5)*dy-.5;out[j*nx+i]=clampField(Math.min(y-top,low-y))}
+  }
+  // Small entrained droplets, advected faster than the waves.
+  for(let lane=0;lane<3;lane++){
+   const stride=.30,drift=phase*1.7;
+   for(let k=Math.floor(-drift/stride)-2;k<Math.ceil((aspect-drift)/stride)+2;k++){
+    const seed=k*11+lane*143;
+    shape(k*stride+drift+rnd(seed)*stride,(lane-1)*.18+(rnd(seed+6)-.5)*.09,.018+.014*rnd(seed+1),.011+.013*rnd(seed+2),'ellipse',0,true);
+   }
+  }
+ }else if(id==='I'||id==='S'){
+  const slug=id==='S',spacing=2.1;
+  train(spacing,0,(i,x)=>{
+   const seed=i*17,rx=.62+.16*rnd(seed+2),ry=slug?.38+.025*rnd(seed+3):.28+.035*rnd(seed+3);
+   const y=slug?.024*Math.sin(time*1.7+i):-.5+ry+.055;
+   shape(x,y,rx,ry,'capsule',seed);
+   for(let k=0;k<4;k++){
+    const s=seed*3+k*7;
+    shape(x-rx-.10-rnd(s)*.24,(rnd(s+1)-.5)*.56,.027+.022*rnd(s+2),.021+.018*rnd(s+3));
+   }
+  });
+ }else if(id==='C'){
+  train(1.02,.15,(i,x)=>{
+   const seed=i*19,cy=.10*Math.sin(time*1.9+i*1.5);
+   shape(x,cy,.29+.20*rnd(seed+9),.22+.10*rnd(seed+2),'churn',i*1.7);
+   shape(x-.39,-cy*.6,.075+.045*rnd(seed+5),.05+.04*rnd(seed+3),'churn',i);
+  });
+  for(let lane=0;lane<3;lane++)train(.53,lane*.12,(i,x)=>{
+   const k=i*13+lane*53;
+   shape(x+.14*rnd(k),(lane-1)*.25+.07*Math.sin(time*2+i),.037+.025*rnd(k+5),.026+.015*rnd(k+6));
+  });
+ }else if(id==='B'||id==='DB'){
+  const dense=id==='DB',lanes=dense?7:4,stride=dense?.35:.65;
+  for(let lane=0;lane<lanes;lane++)train(stride,lane*.19,(i,x)=>{
+   const k=i*37+lane*101,rr=dense?.018+.019*rnd(k+5):.043+.032*rnd(k+5);
+   let y=(lane/(lanes-1)-.5)*.73+(rnd(k+2)-.5)*.105+.016*Math.sin(time*2+i*1.6+lane);
+   if(!vertical)y-=.04;
+   const stretch=dense?1.14:1.25+.17*Math.sin(time*1.4+i);
+   shape(x+(rnd(k+4)-.5)*stride*.8,y,rr*stretch,rr);
+  });
+ }
+}
+function paintPhase(l,diam){
+ const aspect=l/diam,ny=70,nx=Math.max(70,Math.min(410,Math.round(aspect*ny)));
+ if(!fieldBuffer||fieldCanvas.width!==nx||fieldCanvas.height!==ny){
+  fieldCanvas.width=nx;fieldCanvas.height=ny;
+  fieldBuffer=fieldCtx.createImageData(nx,ny);combined=new Float32Array(nx*ny);scratch=new Float32Array(nx*ny);
+ }
+ combined.fill(0);
+ // Interpolate signed fields; the visible interface is always a single zero contour.
+ // Pure phases do not cross-fade. Rapid control changes retain the current mixture.
+ for(const [id,weight] of Object.entries(visual.weights)){
+  buildField(scratch,id,nx,ny,aspect,visual,state.time);
+  for(let i=0;i<combined.length;i++)combined[i]+=weight*scratch[i];
+ }
+ const image=fieldBuffer.data,aa=.009;
+ for(let j=0;j<ny;j++){
+  const y=(j+.5)/ny,light=Math.sin(Math.PI*y),wallLight=Math.exp(-(((y-.10)*8)**2));
+  for(let i=0;i<nx;i++){
+   const k=j*nx+i,p=k*4,d=combined[k],gas=clamp(.5+d/(2*aa),0,1);
+   // Restrained optical depth and thin highlights at the moving air–water interface.
+   const rim=Math.exp(-Math.abs(d)*95),shine=2.5*Math.sin(i*.075-visual.phase*4+j*.13);
+   const wr=20+20*light+9*wallLight+shine,wg=107+43*light+12*wallLight+shine,wb=151+42*light+9*wallLight;
+   const ar=183+30*light+10*wallLight,ag=213+23*light,ab=213+22*light;
+   image[p]=wr*(1-gas)+ar*gas+rim*24;
+   image[p+1]=wg*(1-gas)+ag*gas+rim*16;
+   image[p+2]=wb*(1-gas)+ab*gas+rim*12;image[p+3]=255;
+  }
+ }
+ fieldCtx.putImageData(fieldBuffer,0,0);
 }
 function drawSim(){
- const {w,h}=fit(anim,simCtx),c=simCtx;if(w<60||h<60)return;
- const vertical=state.orientation==='vertical',r=current[state.orientation];if(!r)return;const id=r.id,t=state.time;
+ const {w,h}=fit(anim,simCtx),c=simCtx;if(w<60||h<60||!visual)return;
+ const vertical=state.orientation==='vertical';
  const l=vertical?Math.max(80,h-90):Math.max(80,w-64),diam=Math.min(vertical?Math.min(w*.24,h*.22):h*.35,vertical?85:130),half=diam/2;
- const x0=-l/2,x1=l/2,y0=-half,y1=half;
- // animation speed is qualitative and log-scaled; avoids claiming real residence time, size or void fraction.
- const phaseSpeed=18+17*Math.log10(1+state.gas*10)+12*Math.log10(1+state.liquid*8);
- c.clearRect(0,0,w,h);c.fillStyle='#153e44';c.fillRect(0,0,w,h);
+ const x0=-l/2,y0=-half,x1=l/2;
+ c.clearRect(0,0,w,h);
+ const bg=c.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#173f46');bg.addColorStop(1,'#0e3039');c.fillStyle=bg;c.fillRect(0,0,w,h);
  c.strokeStyle='#e2f6f00b';c.lineWidth=1;
  for(let x=16;x<w;x+=28){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke()}
  for(let y=16;y<h;y+=28){c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke()}
+ paintPhase(l,diam);
  c.save();c.translate(w/2,h/2);if(vertical)c.rotate(-Math.PI/2);
- const air='#dcefed',airStroke='#f5fffb',water=c.createLinearGradient(0,y0,0,y1);water.addColorStop(0,'#61b8d3');water.addColorStop(.55,'#2b94bf');water.addColorStop(1,'#14648a');
- rr(c,x0-7,y0-7,l+14,diam+14,12);c.fillStyle='#092c33';c.fill();c.strokeStyle='#a4d6cf';c.lineWidth=2;c.stroke();
- c.save();rr(c,x0,y0,l,diam,5);c.clip();c.fillStyle=water;c.fillRect(x0,y0,l,diam);
- const moving=(i,spacing,speed,offset=0)=>x0+frac((i*spacing+speed*t+offset)/(l+spacing))*(l+spacing)-spacing/2;
- if(id==='SS'||id==='SW'){
-   const layer=clamp(r.h??.5,.035,.965),level=y1-diam*layer;
-   const amp=id==='SW'?Math.min(diam*.11,diam*Math.min(layer,1-layer)*.6):0;
-   c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y0);
-   for(let i=80;i>=0;i--){let x=x0+l*i/80;let q=amp*(.72*Math.sin(x/21-t*2.6)+.28*Math.sin(x/8-t*3.6));c.lineTo(x,level+q)}
-   c.lineTo(x0,y0);c.closePath();c.fillStyle=air;c.fill();
-   c.beginPath();for(let i=0;i<=80;i++){let x=x0+l*i/80,yy=level+amp*(.72*Math.sin(x/21-t*2.6)+.28*Math.sin(x/8-t*3.6));if(i===0)c.moveTo(x,yy);else c.lineTo(x,yy)}c.strokeStyle=airStroke;c.lineWidth=1.5;c.stroke();
-   for(let i=0;i<5;i++){
-    const x=moving(i,l/5,phaseSpeed);
-    if(level-y0>11)arrow(c,x-10,(level+y0)/2,x+8,(level+y0)/2,'#78a49f',4);
-    if(y1-level>11)arrow(c,x-10,(level+y1)/2,x+8,(level+y1)/2,'#b1eaf5',4)
-   }
- }else if(id==='A'){
-   const film=diam*(.09+.05*clamp(log(1+state.liquid)/log(21),0,1)),bottomFilm=vertical?film:film*1.6;
-   const pts=[];for(let i=0;i<=80;i++){let x=x0+l*i/80,y=y0+film+diam*.025*Math.sin(x/13-t*4);pts.push([x,y])}
-   for(let i=80;i>=0;i--){let x=x0+l*i/80,y=y1-bottomFilm+diam*.03*Math.sin(x/17-t*3.8+1);pts.push([x,y])}
-   pathFill(c,pts,air,airStroke);
-   for(let i=0;i<35;i++){const x=moving(i,l/35,phaseSpeed*2,rnd(i+21)*32),y=y0+film+4+rnd(i+11)*(diam-film-bottomFilm-8);ellipse(c,x,y,1.2+2*rnd(i+2),1+1.5*rnd(i+8),'#439dc2',null)}
-   for(let i=0;i<5;i++){let x=moving(i,l/5,phaseSpeed*1.8);arrow(c,x-12,0,x+11,0,'#679d96',5)}
- }else if(id==='I'||id==='S'){
-   const spacing=id==='S'?diam*2.20:diam*2.1,rx=diam*(id==='S'?.72:.75),ry=diam*(id==='S'?.39:.28);
-   const y=id==='S'?0:y0+ry+diam*.08;
-   for(let i=-1;i<Math.ceil(l/spacing)+3;i++){
-    const x=x0+i*spacing+(phaseSpeed*t)%spacing;
-    rr(c,x-rx,y-ry,rx*2,ry*2,ry);c.fillStyle=air;c.fill();c.strokeStyle=airStroke;c.lineWidth=1;c.stroke();
-    for(let k=0;k<5;k++){const xx=x+rx+diam*.12+rnd(i*8+k+30)*diam*.45;const yy=(rnd(10*i+k+60)-.5)*diam*.75;ellipse(c,xx,yy,2+rnd(i*4+k)*3,2+rnd(i*5+k)*2.5,'#dcefedb0',null)}
-   }
- }else if(id==='C'){
-   const spacing=diam*1.04;
-   for(let i=-2;i<Math.ceil(l/spacing)+3;i++){
-    const x=x0+i*spacing+(phaseSpeed*.9*t)%spacing,rx=diam*(.29+.16*rnd(i+4)),ry=diam*(.21+.15*rnd(i+9)),centerY=diam*.15*Math.sin(t*2+i*1.7);
-    const p=[];for(let k=0;k<=33;k++){let a=2*Math.PI*k/33,factor=1+.18*Math.sin(3*a+t*4+i)+.12*Math.sin(5*a-t*2);p.push([x+rx*factor*Math.cos(a),centerY+ry*factor*Math.sin(a)])}
-    pathFill(c,p,air,airStroke);
-   }
-   for(let i=0;i<18;i++){let x=moving(i,l/18,phaseSpeed*.7,rnd(i+4)*15),yy=(rnd(i+5)-.5)*diam*.77+5*Math.sin(t*4+i);ellipse(c,x,yy,2+rnd(i)*3,2+rnd(i+3)*4,'#e4f8f5b0',null)}
-   for(let i=0;i<4;i++){let x=moving(i,l/4,-phaseSpeed*.3);arrow(c,x+8,y1-9,x-8,y1-9,'#a0e4f4',4)}
- }else if(id==='DB'||id==='B'){
-   const dense=id==='DB',n=dense?68:23;
-   for(let i=0;i<n;i++){
-    const x=x0+frac(rnd(i+12)+t*phaseSpeed/l*(.8+rnd(i+33)*.4))*l;
-    let y=(rnd(i+80)-.5)*diam*.82;if(!vertical)y-=diam*.10*(1-rnd(i+4));
-    const radius=dense?diam*(.014+.018*rnd(i+29)):diam*(.035+.03*rnd(i+29));
-    ellipse(c,x,y+Math.sin(t*2+i)*1.4,radius*(1+.12*Math.sin(t*2+i)),radius,air,'#fff9');
-   }
-   for(let i=0;i<5;i++){let x=moving(i,l/5,phaseSpeed*.9);arrow(c,x-9,0,x+8,0,'#93d5e7a0',4)}
- }
- c.restore();rr(c,x0,y0,l,diam,5);c.strokeStyle='#b9dddc';c.lineWidth=1.5;c.stroke();
- c.strokeStyle='#e5efee6b';c.lineWidth=2;c.beginPath();c.moveTo(x0+8,y0+2);c.lineTo(x1-8,y0+2);c.stroke();
+ rr(c,x0-7,y0-7,l+14,diam+14,12);c.fillStyle='#092c33';c.shadowColor='#071a2188';c.shadowBlur=8;c.fill();c.shadowBlur=0;c.strokeStyle='#9ac3c3';c.lineWidth=1.6;c.stroke();
+ c.save();rr(c,x0,y0,l,diam,5);c.clip();
+ c.imageSmoothingEnabled=true;c.drawImage(fieldCanvas,x0,y0,l,diam);
+ // Subtle glass shading, keeping the air/liquid boundaries clear.
+ const glass=c.createLinearGradient(0,y0,0,y0+diam);
+ glass.addColorStop(0,'#081f3834');glass.addColorStop(.10,'#ffffff12');glass.addColorStop(.35,'#ffffff00');glass.addColorStop(.84,'#ffffff00');glass.addColorStop(1,'#071b353a');
+ c.fillStyle=glass;c.fillRect(x0,y0,l,diam);c.restore();
+ rr(c,x0,y0,l,diam,5);c.strokeStyle='#b9dddc';c.lineWidth=1.2;c.stroke();
+ c.strokeStyle='#e5efee55';c.lineWidth=1.8;c.beginPath();c.moveTo(x0+8,y0+2);c.lineTo(x1-8,y0+2);c.stroke();
  arrow(c,x0+12,y0-20,x0+52,y0-20,'#e8be83');c.restore();
  c.font='650 11px system-ui,sans-serif';c.fillStyle='#edcb90';c.textAlign='left';c.fillText(localized('ESCOAMENTO','FLOW'),14,20);
  c.font='11px system-ui,sans-serif';c.fillStyle='#d7eee7';c.textAlign='left';c.fillText(vertical?'90° ↑':'0° →',14,h-13);
@@ -224,7 +324,7 @@ function refresh(){
  current.horizontal=M.calculate('horizontal',state.gas,state.liquid,state.diameter,state.length);
  current.vertical=M.calculate('vertical',state.gas,state.liquid,state.diameter,state.length);
  if(makeGrid())renderLegend();
- renderStatus();renderMap();drawSim();
+ retargetVisual();renderStatus();renderMap();drawSim();
 }
 for(const kind of ['gas','liquid']){
  const slider=$(kind+'Slider'),input=$(kind+'Input');
@@ -237,7 +337,7 @@ for(const kind of ['gas','liquid']){
 for(const dir of ['horizontal','vertical'])$(dir+'Mode').addEventListener('click',()=>{state.orientation=dir;syncInputs();refresh()});
 $('diameter').addEventListener('change',()=>{state.diameter=Number($('diameter').value);refresh()});
 $('lengthRatio').addEventListener('change',()=>{state.length=Number($('lengthRatio').value);refresh()});
-$('resetLab').addEventListener('click',()=>{Object.assign(state,{orientation:'horizontal',gas:.5,liquid:.1,diameter:60,length:128,time:0});syncInputs();refresh()});
+$('resetLab').addEventListener('click',()=>{Object.assign(state,{orientation:'horizontal',gas:.5,liquid:.1,diameter:60,length:128,time:0});visual=null;syncInputs();refresh()});
 $('motionToggle').addEventListener('click',()=>{state.paused=!state.paused;renderStatus();drawSim()});
 function mapPick(e){
  if(!mapGeometry)return;const rect=map.getBoundingClientRect(),{left,top,pw,ph}=mapGeometry;
@@ -258,6 +358,6 @@ const motion=matchMedia('(prefers-reduced-motion: reduce)');motion.addEventListe
 new ResizeObserver(()=>{renderMap();drawSim()}).observe(map);
 new ResizeObserver(drawSim).observe(anim);
 new IntersectionObserver(e=>{state.visible=e[0].isIntersecting;if(state.visible)drawSim()}).observe(anim);
-function frame(now){if(!lastFrame)lastFrame=now;const dt=Math.min(.06,(now-lastFrame)/1000);lastFrame=now;if(!state.paused&&state.visible&&!document.hidden){state.time+=dt;drawSim()}requestAnimationFrame(frame)}
+function frame(now){if(!lastFrame)lastFrame=now;const dt=Math.min(.06,(now-lastFrame)/1000);lastFrame=now;if(!state.paused&&state.visible&&!document.hidden){state.time+=dt;advanceVisual(dt);drawSim()}requestAnimationFrame(frame)}
 syncInputs();refresh();requestAnimationFrame(frame);
 })();
