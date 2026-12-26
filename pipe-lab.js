@@ -1,7 +1,7 @@
 (()=>{'use strict';
 const M=window.PipeModel,$=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)],clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const N={circle:['Circular','Circular'],square:['Quadrada','Square'],rectangle:['Retangular','Rectangular'],triangle:['Triangular equilátera','Equilateral triangular'],annulus:['Anular concêntrica','Concentric annular']},R={laminar:['Laminar','Laminar'],turbulent:['Turbulento','Turbulent'],transition:['Transição','Transition'],outside:['Fora do domínio','Outside domain']};
-let shape='circle',basis='dh',S,rows,sectionCache=null,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,phase=0,raf=0,last=0;
+let shape='circle',basis='dh',S,rows,sectionCache=null,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,phase=0,raf=0,last=0,visible=false;
 const en=()=>document.documentElement.lang==='en',tr=(a,b)=>en()?b:a,tx=(a)=>a[en()?1:0],fmt=(x,n=3)=>!Number.isFinite(x)?'—':((Math.abs(x)<.0001&&x!==0)||Math.abs(x)>=1e7?x.toExponential(2).replace('.',en()?'.':','):new Intl.NumberFormat(en()?'en-US':'pt-BR',{maximumSignificantDigits:n}).format(x));
 const metrics=['pipeRe','pipeF','pipeQ','pipeDP','pipeHead','pipePower','pipePo'];
 function range(a,scale=1,n=4){if(!a)return'—';const lo=fmt(a[0]*scale,n),hi=fmt(a[1]*scale,n);return lo===hi?lo:lo+'–'+hi;}
@@ -27,7 +27,7 @@ all('[data-basis]').forEach(e=>e.addEventListener('click',()=>{basis=e.dataset.b
 function setFlowRe(re){set('pipeU',clamp(re*val('pipeMu')/(val('pipeRho')*val('pipeD')/1000),.001,8));}
 all('[data-example]').forEach(e=>e.addEventListener('click',()=>{const x=e.dataset.example;if(x==='laminar'||x==='transition'){setFlowRe(x==='laminar'?700:3000);}else{setFlowRe(80000);set('pipeEps',x==='smooth'?0:.4);}update();}));
 $('pipeReset').addEventListener('click',()=>{for(const [id,v] of Object.entries({pipeD:50,pipeAspect:.4,pipeRatio:.5,pipeU:.5,pipeL:20,pipeEps:.045,pipeMinor:0,pipeRho:998.2,pipeMu:.001002}))set(id,v);$('pipeFluid').value='water';basis='dh';all('[data-basis]').forEach(e=>e.setAttribute('aria-pressed',String(e.dataset.basis===basis)));selectShape('circle');});
-$('pipePlay').addEventListener('click',()=>{playing=!playing;last=0;renderPlay();if(playing&&!raf)raf=requestAnimationFrame(animate);else if(!playing&&raf){cancelAnimationFrame(raf);raf=0;}});
+$('pipePlay').addEventListener('click',()=>{playing=!playing;last=0;renderPlay();if(playing&&visible&&!document.hidden&&!raf)raf=requestAnimationFrame(animate);else if(!playing&&raf){cancelAnimationFrame(raf);raf=0;}});
 function renderPlay(){$('pipePlay').textContent=playing?tr('Pausar animação','Pause animation'):tr('Reproduzir animação','Play animation');$('pipePlay').setAttribute('aria-pressed',String(!playing));}
 function update(){const g=M.geom(shape,val('pipeD')/1000,val('pipeAspect'),val('pipeRatio'));const par={U:val('pipeU'),L:val('pipeL'),rho:val('pipeRho'),mu:val('pipeMu'),eps:val('pipeEps')/1000,Kminor:val('pipeMinor')};if(Object.values(par).some(x=>!Number.isFinite(x))||!(par.U>0&&par.rho>0&&par.mu>0))return;
  S=M.solve(g,par);rows=M.compare(g,par,basis,val('pipeAspect'),val('pipeRatio'));
@@ -89,8 +89,12 @@ function drawPressure(){if(!S)return;const t=setup('pipePressure');if(!t)return;
  z.save();z.beginPath();z.rect(x0,tubeTop,width,tubeH);z.clip();for(let i=0;i<32;i++){const r=(i%8+.5)/8,velocity=S.f.regime==='laminar'?Math.max(.08,4*r*(1-r)):S.f.regime==='turbulent'?(Math.min(r,1-r)*2)**(1/7):.8;let x=x0+((i*.137+phase*velocity)%1)*width,y=tubeTop+r*tubeH;line(z,x-9,y,x+5,y,'#dceee6aa',1.4);z.fillStyle='#eaf5eb';z.beginPath();z.arc(x+5,y,1.6,0,Math.PI*2);z.fill();}z.restore();
  label(z,tr('Entrada','Inlet'),x0,tubeTop+tubeH+12,10,ink,'left');label(z,tr('Saída','Outlet'),x1,tubeTop+tubeH+12,10,ink,'right');
 }
-function animate(ts){raf=0;if(!playing)return;let dt=last?Math.min(.05,(ts-last)/1000):0;last=ts;phase=(phase+dt*(.12+.09*Math.log10(1+100*(S?.U||.5))))%500;drawPressure();raf=requestAnimationFrame(animate);}
+function animate(ts){raf=0;if(!playing||!visible||document.hidden)return;let dt=last?Math.min(.05,(ts-last)/1000):0;last=ts;phase=(phase+dt*(.12+.09*Math.log10(1+100*(S?.U||.5))))%500;drawPressure();raf=requestAnimationFrame(animate);}
 let debounce=0;const resize=()=>{cancelAnimationFrame(debounce);debounce=requestAnimationFrame(()=>{drawMoody();drawSection();drawPressure();});};new ResizeObserver(resize).observe($('pipeMoody'));new ResizeObserver(resize).observe($('pipeSection'));new ResizeObserver(resize).observe($('pipePressure'));
 new MutationObserver(()=>update()).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-synchronize();update();if(playing)raf=requestAnimationFrame(animate);
+function syncAnimation(){last=0;if(playing&&visible&&!document.hidden){if(!raf)raf=requestAnimationFrame(animate);}else if(raf){cancelAnimationFrame(raf);raf=0;}}
+new IntersectionObserver(e=>{visible=e[0].isIntersecting;syncAnimation();if(visible)drawPressure();}).observe($('pipePressure'));
+document.addEventListener('visibilitychange',syncAnimation);
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',e=>{if(e.matches){playing=false;renderPlay();syncAnimation();}});
+synchronize();update();
 })();

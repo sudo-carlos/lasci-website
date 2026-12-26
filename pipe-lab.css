@@ -17,7 +17,7 @@
 .pipe-range-row{display:flex;align-items:center;gap:9px}
 .pipe-range-row>input{flex:1;min-width:35px;accent-color:#165d5b;width:100%}
 .pipe-range-row .pipe-number{flex:0 0 105px}
-.pipe-range-limits{display:flex;justify-content:space-between;gap:3px;color:#647d73;font-size:10px;margin-top:5px}
+.pipe-range-limits{display:flex;justify-content:space-between;gap:3px;color:#526f64;font-size:10px;margin-top:5px}
 .pipe-presets{display:flex;gap:7px;flex-wrap:wrap;border-top:1px solid #dce8e1;padding-top:15px;margin-top:17px}
 .pipe-presets button{border:1px solid #bcd3c9;background:#edf6f0;color:#285e53;border-radius:6px;font:650 12px var(--sans);padding:8px 11px}
 .pipe-presets button:hover{background:#dceee5}
