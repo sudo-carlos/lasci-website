@@ -7,8 +7,6 @@
 .collection-credit,.collection-license{display:block;color:#506469;font-size:12px;line-height:1.5;margin-top:6px;overflow-wrap:anywhere}
 .collection-credit .text-link,.collection-license .text-link{font-size:12px;white-space:normal}
 .collection-license{font-size:11px}
-.collection-still{background:#fff}
-.collection-still img{mix-blend-mode:normal;object-fit:contain}
 .collection-section{background:linear-gradient(#e9f1ed,#f7faf8);border-top:1px solid var(--line)}
 .collection-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
 .collection-card{display:flex;flex-direction:column;background:#fff;border:1px solid #d5e3dc;border-radius:12px;overflow:hidden;box-shadow:0 8px 24px #163d3b09;min-width:0}
