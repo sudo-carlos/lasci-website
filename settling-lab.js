@@ -3,7 +3,7 @@ const I=window.LaSCII18n,M=window.SettlingModel;if(!M)return;
 const $=id=>document.getElementById(id),clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const S={lang:I.lang,p:{d:250e-6,rhoP:2650,rhoF:998.2,mu:.001002},id:'bl',fluid:'water',fraction:0,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,visible:true};
 const fields={diam:[10,20000,'d',1e-6],rhoP:[50,20000,'rhoP',1],rhoF:[.5,1500,'rhoF',1],mu:[1e-5,2,'mu',1]};
-let solutions=[],active=null,duration=1,previous=0;
+let solutions=[],active=null,duration=1,previous=0,raf=0;
 const L=(pt,en)=>I.t(pt,en);
 function fmt(x,d=4){
  if(x===null||!Number.isFinite(x))return '—';
@@ -59,7 +59,7 @@ function render(){
  $('motionModel').textContent=active?M.MODELS[S.id].name:'—';
  $('terminalValue').textContent=fmt(active?.v);$('reTerminal').textContent=fmt(active?.re);$('time95').textContent=timeFmt(active?.t95);$('archimedes').textContent=fmt(solutions[0]?.Ar);
  $('settleInsight').textContent=!active?L('Nenhuma correlação aplicável a esta condição.','No correlation is applicable to this condition.'):active.neutral?L('Equilíbrio neutro: peso e empuxo se cancelam. A esfera permanece em repouso.','Neutral equilibrium: weight and buoyancy cancel. The sphere remains at rest.'):active.dir>0?L('Sedimentação: a esfera é mais densa que o fluido. À medida que ganha velocidade, o arrasto cresce até equilibrar o peso aparente.','Settling: the sphere is denser than the fluid. As it accelerates, drag increases until it balances the apparent weight.'):L('Flutuação: o empuxo supera o peso. A esfera sobe e a força de arrasto atua para baixo.','Rising: buoyancy exceeds weight. The sphere rises and drag acts downward.');
- renderTable();legend('timeLegend');legend('dragLegend');drawDrag();drawFrame();
+ renderTable();legend('timeLegend');legend('dragLegend');drawDrag();drawFrame();syncFrame();
 }
 function updateField(k,value,doSync=true){
  const [a,b,prop,scale]=fields[k];S.p[prop]=clamp(clamp(value,a,b)*scale,...M.LIMITS[prop]);
@@ -77,9 +77,9 @@ $('dragModel').addEventListener('change',()=>{S.id=$('dragModel').value;active=s
 $('settleReset').addEventListener('click',()=>makePresets('sand'));
 document.querySelectorAll('[data-preset]').forEach(el=>el.addEventListener('click',()=>makePresets(el.dataset.preset)));
 document.querySelectorAll('[data-guide]').forEach(el=>el.addEventListener('click',()=>{makePresets(el.dataset.guide);$('settle-title').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}));
-$('settlePlay').addEventListener('click',()=>{if(S.fraction>=1){S.fraction=0;S.paused=false}else S.paused=!S.paused;drawFrame()});
-$('settleReplay').addEventListener('click',()=>{S.fraction=0;S.paused=matchMedia('(prefers-reduced-motion: reduce)').matches;drawFrame()});
-$('timeSlider').addEventListener('input',()=>{S.fraction=Number($('timeSlider').value)/1000;S.paused=true;drawFrame()});
+$('settlePlay').addEventListener('click',()=>{if(S.fraction>=1){S.fraction=0;S.paused=false}else S.paused=!S.paused;drawFrame();syncFrame()});
+$('settleReplay').addEventListener('click',()=>{S.fraction=0;S.paused=matchMedia('(prefers-reduced-motion: reduce)').matches;drawFrame();syncFrame()});
+$('timeSlider').addEventListener('input',()=>{S.fraction=Number($('timeSlider').value)/1000;S.paused=true;drawFrame();syncFrame()});
 function fit(id){
  const cv=$(id),r=cv.getBoundingClientRect(),w=Math.max(1,Math.round(r.width)),h=Math.max(1,Math.round(r.height)),dpr=Math.min(devicePixelRatio||1,2);
  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return {c,w,h}
@@ -171,13 +171,16 @@ function drawFrame(){
  $('forceDownVal').textContent=active?fmt(down)+' N':'—';$('forceUpVal').textContent=active?fmt(up)+' N':'—';
  $('forceNetVal').textContent=active?fmt(down-up)+' N':'—';
  $('forceBalance').hidden=!active;
- const play=$('settlePlay');play.dataset.pt=S.paused||S.fraction>=1?'Reproduzir':'Pausar';play.dataset.en=S.paused||S.fraction>=1?'Play':'Pause';play.textContent=I.t(play.dataset.pt,play.dataset.en);
+ const play=$('settlePlay');play.dataset.pt=S.paused||S.fraction>=1?'Reproduzir':'Pausar';play.dataset.en=S.paused||S.fraction>=1?'Play':'Pause';play.textContent=I.t(play.dataset.pt,play.dataset.en);play.setAttribute('aria-pressed',String(S.paused||S.fraction>=1));
  drawParticle();drawVelocity();
 }
 window.addEventListener('lasci-language',e=>{S.lang=e.detail;syncInputs();render()});
-const reduced=matchMedia('(prefers-reduced-motion: reduce)');reduced.addEventListener('change',()=>{if(reduced.matches){S.paused=true;drawFrame()}});
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');reduced.addEventListener('change',()=>{if(reduced.matches){S.paused=true;drawFrame();syncFrame()}});
 for(const id of ['particleView','velocityChart','dragChart'])new ResizeObserver(()=>{if(id==='dragChart')drawDrag();else drawFrame()}).observe($(id));
-new IntersectionObserver(e=>{S.visible=e[0].isIntersecting;if(S.visible)drawFrame()}).observe($('particleView'));
-function tick(now){const dt=previous?Math.min(.05,(now-previous)/1000):0;previous=now;if(active&&!S.paused&&S.fraction<1&&S.visible&&!document.hidden){S.fraction=Math.min(1,S.fraction+dt/9);drawFrame()}requestAnimationFrame(tick)}
-syncInputs();calculate();requestAnimationFrame(tick);
+function canAnimate(){return !!active&&!S.paused&&S.fraction<1&&S.visible&&!document.hidden}
+function syncFrame(){if(canAnimate()){if(!raf){previous=0;raf=requestAnimationFrame(tick)}}else{if(raf)cancelAnimationFrame(raf);raf=0;previous=0}}
+new IntersectionObserver(e=>{S.visible=e[0].isIntersecting;if(S.visible)drawFrame();syncFrame()}).observe($('particleView'));
+document.addEventListener('visibilitychange',syncFrame);
+function tick(now){raf=0;if(!canAnimate()){previous=0;return}const dt=previous?Math.min(.05,(now-previous)/1000):0;previous=now;S.fraction=Math.min(1,S.fraction+dt/9);drawFrame();if(canAnimate())raf=requestAnimationFrame(tick);else previous=0;}
+syncInputs();calculate();syncFrame();
 })();

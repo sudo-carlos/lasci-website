@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>Nereida original soundtrack QA</title>
+<style>body{font:16px system-ui;background:#142a36;color:#e4eee9;padding:24px}button{padding:10px}pre{white-space:pre-wrap}</style>
+<h1>Nereida soundtrack check</h1><button id="run">Render 13 original themes</button><pre id="out">Ready.</pre>
+<script src="fluid-rpg-music.js"></script>
+<script>
+document.querySelector('#run').onclick=async()=>{const out=document.querySelector('#out'),music=NereidaMusic,hashes=new Set(),log=x=>out.textContent+='\n'+x;out.textContent='Rendering locally using OfflineAudioContext…';document.querySelector('#run').disabled=true;
+try{for(let i=-1;i<12;i++){const a=music.arrangement(i),b=await music.renderTrack(i),data=b.getChannelData(0),right=b.getChannelData(1);let p=0,sq=0,hash=0;for(let j=0;j<data.length;j++){p=Math.max(p,Math.abs(data[j]),Math.abs(right[j]));sq+=data[j]*data[j];if(j%997===0)hash=(hash*31+Math.round(data[j]*1e6))|0;}const rms=Math.sqrt(sq/data.length);if(!Number.isFinite(p)||p>.50||rms<.035||rms>.078||Math.abs(data[0])>.005||Math.abs(data.at(-1))>.005||hashes.has(hash))throw Error('audio invalid '+a.title+' '+p+' '+rms+' '+hash);hashes.add(hash);log(a.title+' · '+a.duration.toFixed(1)+' s · '+a.events.length+' notes · peak '+p.toFixed(3)+' · RMS '+rms.toFixed(4)+' · seamless edges PASS')}
+log('DONE: 13 distinct synthetic stereo tracks rendered, no clipping, no samples');}catch(e){log('ERROR '+e.stack)}};
+</script>

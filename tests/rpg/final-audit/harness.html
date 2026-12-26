@@ -45,26 +45,26 @@ async function run(){
  out.textContent='Running…';snap={sess:[G,TR].map(k=>[k,sessionStorage.getItem(k)]),local:[KEY,A,LG].map(k=>[k,localStorage.getItem(k)])};
  try{
  sessionStorage.removeItem(G);sessionStorage.removeItem(TR);localStorage.removeItem(KEY);localStorage.removeItem(A);
- await load();assert(visible('#rpg-login-options'),'welcome');assert(!q('#rpg-name')&&!q('#rpg-file'),'no call sign/file login');assert(!q('[data-action="export"]')&&!q('[data-action="import"]'),'no guest persistence workaround');
+ await load();assert(visible('#rpg-login-options'),'welcome');win.__qaCloud.setRows(Array.from({length:20},(_,i)=>({alias:'Explorer-'+(i+1),chapters:12-Math.floor(i/3),stars:36-i,score:1200+36-i})));assert(visible('#rpg-ranking'),'leaderboard expanded');assert(q('.rpg-rank-table tbody').children.length===15,'15-player cap');assert(q('[data-sound]').getAttribute('aria-pressed')==='false','sound off by default');assert(!q('#rpg-name')&&!q('#rpg-file'),'no call sign/file login');assert(!q('[data-action="export"]')&&!q('[data-action="import"]'),'no guest persistence workaround');
  win.__qaCloud.mode('cancel');click('[data-cloud-action="login"]');await sleep(30);assert(visible('#rpg-login-options'),'cancel login stays welcome');
  win.__qaCloud.mode('fail');click('[data-cloud-action="login"]');await sleep(30);assert(q('.rpg-login-state').textContent===win.NereidaCloudText.get('loginError','pt'),'login error message');
- win.__qaCloud.mode('success');click('[data-action="start"]');assert(save()?.started&&!localStorage.getItem(KEY),'session guest only');
+ win.__qaCloud.mode('success');click('[data-action="start"]');assert(save()?.started&&!localStorage.getItem(KEY),'session guest only');assert(visible('#rpg-guest-save [data-cloud-action="login"]'),'save CTA visible');assert(visible('#rpg-ranking'),'leaderboard not collapsed');
  click('[data-action="exit"]');assert(q('#rpg-exit-dialog').open,'exit modal');click('[data-exit="stay"]');assert(visible('.rpg-board'),'stay preserves');
  let ev=new win.Event('beforeunload',{cancelable:true});win.dispatchEvent(ev);assert(ev.defaultPrevented,'native beforeunload armed');
  click('a[href="pesquisa.html"]');assert(q('#rpg-exit-dialog').open,'site link intercepted');click('[data-exit="stay"]');
- log('Guest entry, canceled/failed Google sign-in, stay, native warning and navigation interception PASS');
+ log('Guest entry, top 15, visible save CTA, audio default off, login cancellation and native exit PASS');
  for(let i=0;i<12;i++)await fullChapter(i);
  let completed=save();assert(Object.keys(completed.records).length===12,'all chapters');click('[data-share-index]');await wait(()=>!q('#nereida-card-download')?.disabled,'share card');assert(q('#nereida-share-dialog')?.open,'share');q('.rpg-share-close').click();
  // Verify every size / language across welcome, map, journal, mission, notebook, calibration/assembly, trial, debrief, share and exit.
  for(const l of languages){
   // Start at completed debrief and switch language using the site's own picker.
   if(save()?.phase!=='debrief'){openMap();click('[data-node="11"]');click('[data-action="redo"]');closeDialog();/* check debrief via prior saved completion instead below */}
-  await locale(l);
+  await locale(l);win.__qaCloud.setRows(Array.from({length:20},(_,i)=>({alias:i===0?'Maximilian-Vector-2042':'Explorer-'+(i+1),chapters:12-Math.floor(i/3),stars:Math.max(1,36-i),score:1200+36-i})));assert(q('.rpg-rank-table tbody').children.length===15,'rank cap in '+l);
   // The final debrief is reached using the current chapter completion; completed campaign can still be explored.
   if(visible('.rpg-debrief')){await matrix('debrief',l);click('[data-share-index]');await wait(()=>q('#nereida-share-dialog')?.open,'share open');await matrix('share',l);q('.rpg-share-close').click()}
   openMap();await matrix('map',l);
   click('[data-action="journal"]');await matrix('journal',l);
-  openMap();click('[data-node="0"]');click('[data-action="redo"]');closeDialog();await matrix('mission',l);
+  openMap();click('[data-node="0"]');click('[data-action="redo"]');closeDialog();assert(visible('#rpg-guest-save [data-cloud-action="login"]'),'save visible in mission');assert(visible('#rpg-ranking'),'rank visible in mission');await matrix('mission',l);
   click('[data-adv="notebook"]');await matrix('notebook',l);click('#adv-journal [data-adv="notebook"]');
   await go('partner',()=>q('#adv-count').textContent==='1/4');await matrix('dialog',l);closeDialog();
   click('[data-action="exit"]');await matrix('guest exit',l);click('[data-exit="stay"]');

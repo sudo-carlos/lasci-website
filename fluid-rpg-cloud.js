@@ -2,7 +2,7 @@
    This script initializes only when the owner has provided a public web app config. */
 (function(root,factory){const api=factory(root);if(typeof module==='object'&&module.exports)module.exports=api;else root.NereidaCloud=api;})(typeof globalThis==='undefined'?this:globalThis,root=>{
 'use strict';
-const LIMIT=20,SDK='https://www.gstatic.com/firebasejs/13.5.1/';
+const LIMIT=15,SDK='https://www.gstatic.com/firebasejs/13.5.1/';
 const config=root.NEREIDA_FIREBASE_CONFIG||null,validConfig=!!(config&&config.apiKey&&config.authDomain&&config.projectId&&config.appId&&config.databaseURL);
 const clone=x=>JSON.parse(JSON.stringify(x));
 function mergeProgress(local,remote,validate){const a=validate(local),b=validate(remote);if(!a)return b;if(!b)return a;const newer=Number(a.time)>=Number(b.time)?a:b,other=newer===a?b:a,merged=clone(newer);

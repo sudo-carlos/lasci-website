@@ -3,7 +3,7 @@ const I=window.LaSCII18n,M=window.ErosionModel;if(!M)return;
 const $=id=>document.getElementById(id),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),rad=x=>x*Math.PI/180;
 const initial=()=>({v:104,alpha:30,d:326,h:1.34,rho:7700,flow:1,area:10,erodent:'silica',mode:'hardness',a:null,b:null});
 let S={p:initial(),material:'steel',compare:'materials',lang:I.lang,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,visible:true};
-let result=null,angleGeom=null,mapGeom=null,cache=null,lastFrame=0,animationTime=0,visual={...S.p};
+let result=null,angleGeom=null,mapGeom=null,cache=null,lastFrame=0,raf=0,animationTime=0,visual={...S.p};
 const L=(pt,en)=>I.t(pt,en);
 function fmt(x,n=4){if(!Number.isFinite(x))return '—';if(x!==0&&(Math.abs(x)<.001||Math.abs(x)>=1e6)){const [m,e]=x.toExponential(n-1).split('e');return new Intl.NumberFormat(I.locale(),{maximumSignificantDigits:n}).format(Number(m))+'e'+Number(e)}return new Intl.NumberFormat(I.locale(),{maximumSignificantDigits:n}).format(x)}
 const sl=['v','alpha','d','h'],mini=['rho','flow','area'];
@@ -46,7 +46,7 @@ $('compareMode').addEventListener('change',()=>{S.compare=$('compareMode').value
 $('eroReset').addEventListener('click',()=>setCase('oblique'));
 document.querySelectorAll('[data-case]').forEach(b=>b.addEventListener('click',()=>setCase(b.dataset.case)));
 document.querySelectorAll('[data-guide]').forEach(b=>b.addEventListener('click',()=>{setCase(b.dataset.guide);$('ero-title').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}));
-$('eroMotion').addEventListener('click',()=>{S.paused=!S.paused;updateMotion();drawImpact()});
+$('eroMotion').addEventListener('click',()=>{S.paused=!S.paused;updateMotion();drawImpact();syncFrame()});
 function updateMotion(){const b=$('eroMotion');b.dataset.pt=S.paused?'Reproduzir':'Pausar';b.dataset.en=S.paused?'Play':'Pause';b.textContent=I.t(b.dataset.pt,b.dataset.en);b.setAttribute('aria-pressed',String(S.paused))}
 function refresh(){
  result=M.compute(S.p);
@@ -184,9 +184,12 @@ function drawImpact(){
  text(c,L('ALVO METÁLICO','METALLIC TARGET'),w-15,h-24,{color:'#e3eeeb',align:'right',font:'650 10px system-ui'});
 }
 window.addEventListener('lasci-language',e=>{S.lang=e.detail;sync();refresh()});
-const reduce=matchMedia('(prefers-reduced-motion: reduce)');reduce.addEventListener('change',()=>{if(reduce.matches){S.paused=true;visual={...S.p};updateMotion();drawImpact()}});
-new IntersectionObserver(e=>{S.visible=e[0].isIntersecting;if(S.visible)drawImpact()}).observe($('impactView'));
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');reduce.addEventListener('change',()=>{if(reduce.matches){S.paused=true;visual={...S.p};updateMotion();drawImpact();syncFrame()}});
+new IntersectionObserver(e=>{S.visible=e[0].isIntersecting;if(S.visible)drawImpact();syncFrame()}).observe($('impactView'));
 for(const id of ['impactView','angleChart','erosionMap'])new ResizeObserver(()=>{if(id==='impactView')drawImpact();else if(id==='angleChart')drawAngle();else drawMap()}).observe($(id));
-function frame(now){const dt=lastFrame?Math.min(.06,(now-lastFrame)/1000):0;lastFrame=now;if(!S.paused&&S.visible&&!document.hidden){animationTime+=dt;const a=1-Math.exp(-dt/.18);for(const k of ['alpha','v','d'])visual[k]+=(S.p[k]-visual[k])*a;drawImpact()}requestAnimationFrame(frame)}
-sync();refresh();requestAnimationFrame(frame);
+function canAnimate(){return !S.paused&&S.visible&&!document.hidden}
+function syncFrame(){if(canAnimate()){if(!raf){lastFrame=0;raf=requestAnimationFrame(frame)}}else{if(raf)cancelAnimationFrame(raf);raf=0;lastFrame=0}}
+document.addEventListener('visibilitychange',syncFrame);
+function frame(now){raf=0;if(!canAnimate()){lastFrame=0;return}const dt=lastFrame?Math.min(.06,(now-lastFrame)/1000):0;lastFrame=now;animationTime+=dt;const a=1-Math.exp(-dt/.18);for(const k of ['alpha','v','d'])visual[k]+=(S.p[k]-visual[k])*a;drawImpact();raf=requestAnimationFrame(frame)}
+sync();refresh();syncFrame();
 })();

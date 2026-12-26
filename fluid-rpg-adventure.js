@@ -138,7 +138,7 @@ function paint(canvas,i,room,objects,pos,visited,active,frame,calibrated,visualP
 }
 function mount(container,opt){
  const i=opt.index,def=D.missions[i],chapter=M.chapters[i],lang=opt.language, tr=k=>D.t(k,lang), old=k=>T.get(k,lang).replaceAll('Lia','Maya'), fmt=(n,d=3)=>typeof n==='number'?new Intl.NumberFormat(opt.locale,{maximumFractionDigits:d}).format(n):n,txt=a=>D.get(a,lang);
- let s=D.clean(opt.data,i),pos=s.position.slice(),objs=layout(i,s.room),moving=[],timer=null,disposed=false,trial=null,dialog=null,openBench=false,active=null,frame=0,visual=pos.slice(),heading=1,anim=0,lastFrame=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let s=D.clean(opt.data,i),pos=s.position.slice(),objs=layout(i,s.room),moving=[],timer=null,disposed=false,trial=null,dialog=null,openBench=false,active=null,frame=0,visual=pos.slice(),heading=1,anim=0,lastFrame=0,visible=true,paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const q=sel=>container.querySelector(sel),save=()=>{s.position=pos.slice();opt.save(JSON.parse(JSON.stringify(s)))};
  const names={crew:def.crew[0],partner:def.crew[1],diagram:tr('diagram'),locker:tr('locker'),terminal:tr('terminal'),door:tr(s.room?'backroom':'door'),shelf:tr('shelf'),bench:tr('bench')};
  if(!walkable(pos,objs))pos=[9,9];visual=pos.slice(); 
@@ -148,9 +148,10 @@ function mount(container,opt){
  function paintNow(){if(disposed)return;active=objs.find(o=>near(pos,o.pos))?.id||null;const context=q('#adv-context');context.hidden=!active;q('#adv-near').textContent=active?names[active]:'';container.querySelectorAll('[data-adv="interact"]').forEach(b=>b.disabled=!active);q('.adv-mobile-action').title=active?names[active]:tr('near');q('.adv-mobile-action').setAttribute('aria-label',active?tr('interact')+': '+names[active]:tr('interact'));
  if(active){context.style.left=clamp((pos[0]+.5)/W*100,16,84)+'%';context.style.top=clamp((pos[1]+.5)/H*100,15,82)+'%';}
  q('.adv-hotspots')?.querySelectorAll('button').forEach(b=>{b.classList.toggle('active',b.dataset.target===active);b.classList.toggle('visited',s.seen.includes(b.dataset.target))});
- if(paused){visual=pos.slice();draw();}
+ if(paused||!anim){visual=pos.slice();if(visible)draw();}
  }
- function tick(t){if(disposed)return;if(!document.hidden&&t-lastFrame>=45){let delta=Math.min(1,(t-lastFrame)/115);lastFrame=t;let dx=pos[0]-visual[0],dy=pos[1]-visual[1];if(Math.abs(dx)>.05)heading=Math.sign(dx);visual=[Math.abs(dx)<.03?pos[0]:visual[0]+dx*delta,Math.abs(dy)<.03?pos[1]:visual[1]+dy*delta];draw();}anim=requestAnimationFrame(tick);}
+ function syncFrame(){if(!disposed&&!paused&&visible&&!document.hidden){if(!anim){lastFrame=0;anim=requestAnimationFrame(tick)}}else{if(anim)cancelAnimationFrame(anim);anim=0;lastFrame=0}}
+ function tick(t){anim=0;if(disposed||paused||!visible||document.hidden)return;if(t-lastFrame>=45){let delta=Math.min(1,(t-lastFrame)/115);lastFrame=t;let dx=pos[0]-visual[0],dy=pos[1]-visual[1];if(Math.abs(dx)>.05)heading=Math.sign(dx);visual=[Math.abs(dx)<.03?pos[0]:visual[0]+dx*delta,Math.abs(dy)<.03?pos[1]:visual[1]+dy*delta];draw();}anim=requestAnimationFrame(tick);}
  function closeDialog(){dialog=null;q('#adv-dialog').hidden=true;q('#adv-dialog').innerHTML='';}
  function closeBench(){openBench=false;q('#adv-work').innerHTML='';trial=null;}
  function toggleNotebook(){let j=q('#adv-journal'),b=q('.adv-notebook-toggle');j.hidden=!j.hidden;b.setAttribute('aria-expanded',String(!j.hidden));if(!j.hidden)j.querySelector('button').focus({preventScroll:true});else b.focus({preventScroll:true});}
@@ -159,7 +160,7 @@ function mount(container,opt){
  function notes(){q('#adv-count').textContent=s.seen.length+'/4';let parts=[];if(s.seen.includes('crew'))parts.push('<section><b>'+esc(tr('objective'))+' · '+esc(def.crew[0])+'</b><ul>'+goals()+'</ul></section>');if(s.seen.includes('partner'))parts.push('<section><b>'+esc(def.crew[1])+' · '+esc(tr('key'))+'</b><p>'+esc(txt(def.clue))+'</p></section>');if(s.seen.includes('diagram'))parts.push('<section><b>'+esc(tr('diagram'))+'</b><code>'+esc(def.formula)+(def.extra?'<br>'+esc(def.extra.formula):'')+'</code><p>'+esc(chapter.topic)+'</p></section>');if(s.seen.includes('locker'))parts.push('<section><b>'+esc(tr('readings'))+'</b><p>'+esc(def.reading)+(def.extra?' · '+esc(def.extra.reading):'')+'</p></section>');if(!parts.length)parts.push('<p>'+esc(tr('noClues'))+'</p>');if(s.seen.length<4)parts.push('<p class="adv-muted">'+esc(tr('missing'))+': '+(4-s.seen.length)+'</p>');if(s.calibrated)parts.push('<section class="adv-unlock">✓ '+esc(tr('calOK'))+'</section>');q('#adv-notes').innerHTML=parts.join('')}
  function say(name,content,action='',caption=''){dialog={name,content,action,caption};q('#adv-dialog').hidden=false;q('#adv-dialog').innerHTML='<div class="adv-dialog-top"><span class="adv-speaker">'+esc(name)+'</span><button type="button" class="adv-close" data-adv="dismiss" aria-label="'+esc(tr('continue'))+'">×</button></div><div class="adv-dialog-body">'+content+'</div>'+(action?'<button type="button" data-adv="'+action+'" class="rpg-btn primary">'+esc(caption)+'</button>':'');}
  const simple=(name,text)=>say(name,'<p>'+esc(text)+'</p>','close',tr('continue'));
- function collect(id){if(!s.seen.includes(id)){s.seen.push(id);save()}notes();paintNow();}
+ function collect(id){if(!s.seen.includes(id)){s.seen.push(id);root.NereidaMusic?.cue('clue');save()}notes();paintNow();}
  function interaction(id){if(disposed)return;closeBench();closeDialog();
  if(!s.room){
    if(id==='crew'){collect(id);say(def.crew[0],'<p>'+esc(old(chapter.id+'Brief'))+'</p><p>'+esc(tr('objective'))+':</p><ul class="adv-req">'+goals()+'</ul>','close',tr('continue'));}
@@ -187,7 +188,7 @@ function mount(container,opt){
  else if(a==='close'||a==='dismiss'){closeDialog();canvas.focus({preventScroll:true});}
  else if(a==='notebook'){toggleNotebook();}
  else if(a==='closebench'){closeBench();canvas.focus({preventScroll:true});}
- else if(a==='cal'){let value=Number(q('#adv-reading').value.replace(',','.').trim());if(q('#adv-reading').value.trim()==='')value=NaN;let second=def.extra?Number(q('#adv-reading-2').value.replace(',','.').trim()):0;if(def.extra&&q('#adv-reading-2').value.trim()==='')second=NaN;s.calAttempts++;if(Number.isFinite(value)&&Math.abs(value-def.value)<=def.tol&&(!def.extra||(Number.isFinite(second)&&Math.abs(second-def.extra.value)<=def.extra.tol))){s.calibrated=true;save();notes();paintNow();say(tr('terminal'),'<p>'+esc(tr('calOK'))+'</p><div class="adv-item">◆ '+esc(tr('transmission'))+'</div><p>'+esc(txt(def.fragment))+'</p>','close',tr('continue'));canvas.focus({preventScroll:true});}else{save();q('#adv-cal-feedback').textContent=tr('wrong');}}
+ else if(a==='cal'){let value=Number(q('#adv-reading').value.replace(',','.').trim());if(q('#adv-reading').value.trim()==='')value=NaN;let second=def.extra?Number(q('#adv-reading-2').value.replace(',','.').trim()):0;if(def.extra&&q('#adv-reading-2').value.trim()==='')second=NaN;s.calAttempts++;if(Number.isFinite(value)&&Math.abs(value-def.value)<=def.tol&&(!def.extra||(Number.isFinite(second)&&Math.abs(second-def.extra.value)<=def.extra.tol))){s.calibrated=true;root.NereidaMusic?.cue('success');save();notes();paintNow();say(tr('terminal'),'<p>'+esc(tr('calOK'))+'</p><div class="adv-item">◆ '+esc(tr('transmission'))+'</div><p>'+esc(txt(def.fragment))+'</p>','close',tr('continue'));canvas.focus({preventScroll:true});}else{save();q('#adv-cal-feedback').textContent=tr('wrong');}}
  else if(a==='trial'&&chapter.controls.every(c=>Number.isFinite(s.choices[c.key]))){trial=M.solve(i,s.choices);s.attempts++;save();report();q('#adv-trial').scrollIntoView({behavior:paused?'auto':'smooth',block:'nearest'});}
  else if(a==='retry'){trial=null;bench();}
  else if(a==='finish'&&trial?.ok&&s.calibrated&&s.stock){opt.complete({...s.choices},trial,s.attempts);}
@@ -196,8 +197,11 @@ function mount(container,opt){
  const pointer=ev=>{let rect=canvas.getBoundingClientRect(),p=[Math.floor((ev.clientX-rect.left)/rect.width*W),Math.floor((ev.clientY-rect.top)/rect.height*H)];if(walkable(p,objs))travel(p);};
  container.addEventListener('click',click);container.addEventListener('keydown',key);canvas.addEventListener('click',pointer);
  container.addEventListener('keydown',ev=>{if(['adv-reading','adv-reading-2'].includes(ev.target.id)&&ev.key==='Enter'){ev.preventDefault();q('[data-adv="cal"]')?.click()}});
- labels();notes();paintNow();draw();if(!paused)anim=requestAnimationFrame(tick);if(!s.seen.length&&!s.room)simple('Leo',tr('noise'));canvas.focus({preventScroll:true});
- return()=>{disposed=true;cancelAnimationFrame(anim);clearTimeout(timer);container.removeEventListener('click',click);container.removeEventListener('keydown',key);canvas.removeEventListener('click',pointer)};
+ labels();notes();paintNow();draw();syncFrame();if(!s.seen.length&&!s.room)simple('Leo',tr('noise'));canvas.focus({preventScroll:true});
+ const watcher=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible){visual=pos.slice();draw()}syncFrame()}):null;watcher?.observe(canvas);
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)'),onMotion=()=>{paused=reduce.matches;if(paused){visual=pos.slice();draw()}syncFrame()};
+ reduce.addEventListener?.('change',onMotion);document.addEventListener('visibilitychange',syncFrame);
+ return()=>{disposed=true;cancelAnimationFrame(anim);clearTimeout(timer);watcher?.disconnect();reduce.removeEventListener?.('change',onMotion);document.removeEventListener('visibilitychange',syncFrame);container.removeEventListener('click',click);container.removeEventListener('keydown',key);canvas.removeEventListener('click',pointer)};
 }
 root.NereidaAdventure={mount,layout,path,walkable};if(typeof module==='object'&&module.exports)module.exports=root.NereidaAdventure;
 })(typeof globalThis==='undefined'?this:globalThis);
