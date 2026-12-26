@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /nereidaSaves/{uid} {
+      function owner() { return request.auth != null && request.auth.uid == uid; }
+      function validSave() {
+        let s = request.resource.data;
+        return s.keys().hasOnly(['version', 'saveJson', 'revision', 'updatedAt'])
+          && s.keys().hasAll(['version', 'saveJson', 'revision', 'updatedAt'])
+          && s.version == 1
+          && s.saveJson is string
+          && s.saveJson.size() <= 100000
+          && s.revision is int && s.revision >= 1 && s.revision < 100000000
+          && s.updatedAt == request.time;
+      }
+      allow get, delete: if owner();
+      allow create: if owner() && validSave() && request.resource.data.revision == 1;
+      allow update: if owner() && validSave()
+        && request.resource.data.revision == resource.data.revision + 1;
+      allow list: if false;
+    }
+  }
+}

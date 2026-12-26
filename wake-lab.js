@@ -8,7 +8,7 @@ const FIELDS={
  pressure:{channel:2,pt:'Coeficiente de pressão',en:'Pressure coefficient',unit:'Cₚ',min:-2.5,max:2.5,palette:[[35,76,149],[112,166,207],[247,248,236],[222,150,95],[164,72,48]]}
 };
 let S={shape:'circle',re:100,field:'vort',frame:90,start:90,speed:1,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,lang:I.lang,visible:true};
-let data=null,active=M.cases['circle-100'],version=0,last=0,signalGeom=null;const cache=new Map();
+let data=null,active=M.cases['circle-100'],version=0,last=0,raf=0,signalGeom=null;const cache=new Map();
 const scratch=document.createElement('canvas');scratch.width=M.width;scratch.height=M.height;const sc=scratch.getContext('2d'),render=sc.createImageData(M.width,M.height);
 const L=(pt,en)=>I.t(pt,en),shapeName=k=>I.pair(SHAPES[k]);
 function fmt(v,n=3){if(!Number.isFinite(v))return '—';if(v!==0&&Math.abs(v)<.001)return new Intl.NumberFormat(I.locale(),{maximumSignificantDigits:n}).format(v);return new Intl.NumberFormat(I.locale(),{maximumSignificantDigits:n}).format(v)}
@@ -32,9 +32,9 @@ async function atlas(meta){
 }
 async function loadCase(reset=true){
  const key=S.shape+'-'+S.re,meta=M.cases[key],v=++version;
- active=meta;data=null;syncButtons();renderStats();drawSignal();drawView();
+ active=meta;data=null;syncButtons();renderStats();drawSignal();drawView();syncFrame();
  const el=$('wakeLoading');el.hidden=false;el.textContent=L('Carregando a simulação…','Loading the simulation…');
- try{const d=await atlas(meta);if(v!==version)return;data=d;if(reset){S.frame=90;S.start=90}el.hidden=true;drawView();drawSignal()}
+ try{const d=await atlas(meta);if(v!==version)return;data=d;if(reset){S.frame=90;S.start=90}el.hidden=true;drawView();drawSignal();syncFrame()}
  catch(e){if(v!==version)return;el.hidden=false;el.textContent=L('Não foi possível carregar o caso. Selecione outra geometria ou Reynolds para tentar novamente.','The case could not be loaded. Select another shape or Reynolds number to retry.');console.error('Wake case load failed',key,e)}
 }
 function choose(shape,re){S.shape=shape;S.re=re;syncButtons();loadCase(true)}
@@ -42,10 +42,10 @@ document.querySelectorAll('[data-shape]').forEach(b=>b.addEventListener('click',
 document.querySelectorAll('[data-re]').forEach(b=>b.addEventListener('click',()=>choose(S.shape,Number(b.dataset.re))));
 document.querySelectorAll('[data-field]').forEach(b=>b.addEventListener('click',()=>{S.field=b.dataset.field;syncButtons();renderScale();drawView()}));
 $('wakeReset').addEventListener('click',()=>{S.field='vort';S.speed=1;S.paused=matchMedia('(prefers-reduced-motion: reduce)').matches;choose('circle',100)});
-$('wakePlay').addEventListener('click',()=>{S.paused=!S.paused;syncButtons()});
-$('wakeStart').addEventListener('click',()=>{S.frame=0;S.start=0;S.paused=matchMedia('(prefers-reduced-motion: reduce)').matches;syncButtons();drawView();drawSignal()});
-$('wakeDeveloped').addEventListener('click',()=>{S.frame=90;S.start=90;S.paused=matchMedia('(prefers-reduced-motion: reduce)').matches;syncButtons();drawView();drawSignal()});
-$('wakeTimeSlider').addEventListener('input',()=>{S.frame=Number($('wakeTimeSlider').value);S.start=0;S.paused=true;syncButtons();drawView();drawSignal()});
+$('wakePlay').addEventListener('click',()=>{S.paused=!S.paused;syncButtons();syncFrame()});
+$('wakeStart').addEventListener('click',()=>{S.frame=0;S.start=0;S.paused=matchMedia('(prefers-reduced-motion: reduce)').matches;syncButtons();drawView();drawSignal();syncFrame()});
+$('wakeDeveloped').addEventListener('click',()=>{S.frame=90;S.start=90;S.paused=matchMedia('(prefers-reduced-motion: reduce)').matches;syncButtons();drawView();drawSignal();syncFrame()});
+$('wakeTimeSlider').addEventListener('input',()=>{S.frame=Number($('wakeTimeSlider').value);S.start=0;S.paused=true;syncButtons();drawView();drawSignal();syncFrame()});
 $('wakeSpeed').addEventListener('change',()=>{S.speed=Number($('wakeSpeed').value)});
 document.querySelectorAll('[data-guide]').forEach(b=>b.addEventListener('click',async()=>{const guide=b.dataset.guide;S.field='vort';S.shape=guide==='shape'?'diamond':'circle';S.re=guide==='steady'?20:100;await loadCase(true);if(guide==='shedding'){S.frame=0;S.start=0;drawView();drawSignal()}$('wake-title').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}));
 function renderScale(){const f=FIELDS[S.field];$('wakeFieldLabel').textContent=I.pair(f);$('wakeMin').textContent=fmt(f.min);$('wakeMax').textContent=fmt(f.max);$('wakeFieldUnit').textContent=f.unit;$('wakeScale').style.background='linear-gradient(90deg,'+f.palette.map(x=>'rgb('+x.join(',')+')').join(',')+')'}
@@ -116,11 +116,14 @@ function drawSignal(){
  line(c,xf(time),t,xf(time),t+ph,'#275f58',1,[4,4]);c.beginPath();c.arc(xf(time),yf(active.probe[i]),4,0,2*Math.PI);c.fillStyle='#175e56';c.fill();c.strokeStyle='#fff';c.stroke();c.restore();
  text(c,'t* = tU/D',l+pw/2,h-11,{align:'center',font:'650 12px system-ui'});c.save();c.translate(12,t+ph/2);c.rotate(-Math.PI/2);text(c,'v/U',0,0,{align:'center',font:'650 12px system-ui'});c.restore();signalGeom={l,pw,t,ph};
 }
-$('wakeSignal').addEventListener('pointerup',e=>{if(!signalGeom)return;const r=e.currentTarget.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(x<signalGeom.l||x>signalGeom.l+signalGeom.pw||y<signalGeom.t||y>signalGeom.t+signalGeom.ph)return;S.frame=clamp(Math.round(130*(x-signalGeom.l)/signalGeom.pw),0,130);S.start=0;S.paused=true;syncButtons();drawView();drawSignal()});
+$('wakeSignal').addEventListener('pointerup',e=>{if(!signalGeom)return;const r=e.currentTarget.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(x<signalGeom.l||x>signalGeom.l+signalGeom.pw||y<signalGeom.t||y>signalGeom.t+signalGeom.ph)return;S.frame=clamp(Math.round(130*(x-signalGeom.l)/signalGeom.pw),0,130);S.start=0;S.paused=true;syncButtons();drawView();drawSignal();syncFrame()});
 window.addEventListener('lasci-language',e=>{S.lang=e.detail;syncButtons();renderStats();drawView();drawSignal();if(!data)$('wakeLoading').textContent=L('Carregando a simulação…','Loading the simulation…')});
-const motion=matchMedia('(prefers-reduced-motion: reduce)');motion.addEventListener('change',()=>{if(motion.matches){S.paused=true;syncButtons()}});
+const motion=matchMedia('(prefers-reduced-motion: reduce)');motion.addEventListener('change',()=>{if(motion.matches){S.paused=true;syncButtons();syncFrame()}});
 for(const id of ['wakeView','wakeSignal'])new ResizeObserver(()=>id==='wakeView'?drawView():drawSignal()).observe($(id));
-new IntersectionObserver(e=>{S.visible=e[0].isIntersecting;if(S.visible){drawView();drawSignal()}}).observe($('wakeView'));
-function tick(now){const dt=last?Math.min(.07,(now-last)/1000):0;last=now;if(data&&!S.paused&&S.visible&&!document.hidden){S.frame+=dt*8*S.speed;if(S.frame>active.frames-1)S.frame=S.start;drawView();drawSignal()}requestAnimationFrame(tick)}
-syncButtons();loadCase(false);requestAnimationFrame(tick);
+function canAnimate(){return !!data&&!S.paused&&S.visible&&!document.hidden}
+function syncFrame(){if(canAnimate()){if(!raf){last=0;raf=requestAnimationFrame(tick)}}else{if(raf)cancelAnimationFrame(raf);raf=0;last=0}}
+new IntersectionObserver(e=>{S.visible=e[0].isIntersecting;if(S.visible){drawView();drawSignal()}syncFrame()}).observe($('wakeView'));
+document.addEventListener('visibilitychange',syncFrame);
+function tick(now){raf=0;if(!canAnimate()){last=0;return}const dt=last?Math.min(.07,(now-last)/1000):0;last=now;S.frame+=dt*8*S.speed;if(S.frame>active.frames-1)S.frame=S.start;drawView();drawSignal();raf=requestAnimationFrame(tick)}
+syncButtons();loadCase(false);syncFrame();
 })();

@@ -37,7 +37,7 @@ const names={
 };
 const map=$('regimeMap'),anim=$('flowAnimation');
 const mapCtx=map.getContext('2d'),simCtx=anim.getContext('2d');
-let cached={key:null,grid:null,candidates:{},labels:{}},mapGeometry=null,layout=null,lastFrame=0,current={horizontal:null,vertical:null};
+let cached={key:null,grid:null,candidates:{},labels:{}},mapGeometry=null,layout=null,lastFrame=0,raf=0,current={horizontal:null,vertical:null};
 const range={gas:[V.gMin,V.gMax],liquid:[V.lMin,V.lMax]};
 function localized(pt,en){return I.t(pt,en)}
 function fmt(x,d=3){return new Intl.NumberFormat(I.locale(),{maximumSignificantDigits:d}).format(x)}
@@ -350,7 +350,7 @@ for(const dir of ['horizontal','vertical'])$(dir+'Mode').addEventListener('click
 $('diameter').addEventListener('change',()=>{state.diameter=Number($('diameter').value);refresh()});
 $('lengthRatio').addEventListener('change',()=>{state.length=Number($('lengthRatio').value);refresh()});
 $('resetLab').addEventListener('click',()=>{Object.assign(state,{orientation:'horizontal',gas:.5,liquid:.1,diameter:60,length:128,time:0});visual=null;syncInputs();refresh()});
-$('motionToggle').addEventListener('click',()=>{state.paused=!state.paused;renderStatus();drawSim()});
+$('motionToggle').addEventListener('click',()=>{state.paused=!state.paused;renderStatus();drawSim();syncFrame()});
 function mapPick(e){
  if(!mapGeometry)return;const rect=map.getBoundingClientRect(),{left,top,pw,ph}=mapGeometry;
  const x=e.clientX-rect.left,y=e.clientY-rect.top;
@@ -366,10 +366,13 @@ document.querySelectorAll('[data-explore]').forEach(b=>b.addEventListener('click
  syncInputs();refresh();$('work-title').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
 }));
 window.addEventListener('lasci-language',e=>{state.lang=e.detail;renderLegend();syncInputs();refresh()});
-const motion=matchMedia('(prefers-reduced-motion: reduce)');motion.addEventListener('change',()=>{if(motion.matches){state.paused=true;renderStatus();drawSim()}});
+const motion=matchMedia('(prefers-reduced-motion: reduce)');motion.addEventListener('change',()=>{if(motion.matches){state.paused=true;renderStatus();drawSim();syncFrame()}});
 new ResizeObserver(()=>{renderMap();drawSim()}).observe(map);
 new ResizeObserver(drawSim).observe(anim);
-new IntersectionObserver(e=>{state.visible=e[0].isIntersecting;if(state.visible)drawSim()}).observe(anim);
-function frame(now){if(!lastFrame)lastFrame=now;const dt=Math.min(.06,(now-lastFrame)/1000);lastFrame=now;if(!state.paused&&state.visible&&!document.hidden){state.time+=dt;advanceVisual(dt);drawSim()}requestAnimationFrame(frame)}
-syncInputs();refresh();requestAnimationFrame(frame);
+function canAnimate(){return !state.paused&&state.visible&&!document.hidden}
+function syncFrame(){if(canAnimate()){if(!raf){lastFrame=0;raf=requestAnimationFrame(frame)}}else{if(raf)cancelAnimationFrame(raf);raf=0;lastFrame=0}}
+new IntersectionObserver(e=>{state.visible=e[0].isIntersecting;if(state.visible)drawSim();syncFrame()}).observe(anim);
+document.addEventListener('visibilitychange',syncFrame);
+function frame(now){raf=0;if(!canAnimate()){lastFrame=0;return}const dt=lastFrame?Math.min(.06,(now-lastFrame)/1000):0;lastFrame=now;state.time+=dt;advanceVisual(dt);drawSim();raf=requestAnimationFrame(frame)}
+syncInputs();refresh();syncFrame();
 })();

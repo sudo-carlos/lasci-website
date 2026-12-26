@@ -2,7 +2,7 @@
 'use strict';
 const I=window.LaSCII18n,nav=document.querySelector('#main-nav'),menu=document.querySelector('.menu'),header=document.querySelector('.topbar'),switcher=document.querySelector('.lang');
 if(!I||!nav||!menu||!switcher){document.documentElement.removeAttribute('data-i18n-pending');return;}
-const mobile=matchMedia('(max-width:1240px)'),scrollRegions=[...document.querySelectorAll('.i-table-wrap,.wake-table-wrap,.pipe-table-wrap,.ero-table-wrap,.settle-table-wrap,.lab-equations')];
+const mobile=matchMedia('(max-width:1350px)'),scrollRegions=[...document.querySelectorAll('.i-table-wrap,.wake-table-wrap,.pipe-table-wrap,.ero-table-wrap,.settle-table-wrap,.lab-equations')];
 const tr=(pt,en)=>I.t(pt,en),regionLabels={table:['Tabela com rolagem horizontal','Horizontally scrollable table'],equation:['Equações com rolagem horizontal','Horizontally scrollable equations']};
 for(const region of scrollRegions){
  const math=region.classList.contains('lab-equations'),hint=document.createElement('p');
