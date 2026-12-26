@@ -1,0 +1,29 @@
+/* LaSCI virtual erosion instrument */
+.ero-presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:15px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.ero-presets button,.ero-btn{border:1px solid #b8d0c8;background:#f4f9f6;border-radius:7px;padding:8px 12px;font-weight:650;font-size:13px;color:#285a53}
+.ero-presets button:hover,.ero-btn:hover{background:#e6f2eb}
+.ero-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 28px}
+.ero-control{min-width:0}.ero-control label,.ero-mini label{font-weight:680;color:#254d47;display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:14px;margin-bottom:6px}
+.ero-control select,.ero-mini input,.ero-mini select,.ero-select{width:100%;min-height:42px;color:#254e49;border:1px solid #b9d2c7;border-radius:7px;background:#f5f9f6;padding:7px 10px;font:600 14px var(--sans)}
+.ero-control .lab-slider-row{margin-top:5px;gap:10px}.ero-control .lab-number{min-width:122px}.ero-control .lab-number input{width:85px}
+.ero-mini-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px;padding-top:15px;border-top:1px solid var(--line)}
+.ero-mini label{font-size:12px}.ero-mini{min-width:0}.ero-mini input[readonly]{color:#6b827b}
+.ero-mode{margin-top:14px;padding:12px 14px;border:1px solid #dae7df;background:#f7faf8;border-radius:8px}
+.ero-mode summary{cursor:pointer;color:#285852;font-weight:700;font-size:14px}.ero-mode-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin-top:12px}
+.ero-mode-grid[hidden]{display:none}
+.ero-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:18px 0 20px}.ero-metrics .lab-metric{min-width:0;min-height:90px}
+.ero-metrics strong{font:720 clamp(19px,2.1vw,27px)/1.3 var(--sans);margin:5px 0;color:#1b514b;overflow-wrap:anywhere}
+.ero-alert{border-left:4px solid #ca9a54;background:#fcf5e6;color:#77511e;padding:10px 14px;margin:13px 0;border-radius:5px;font-size:13px;line-height:1.5}.ero-alert[hidden]{display:none}
+.ero-output{display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);gap:18px;align-items:stretch}
+.ero-canvas{display:block;width:100%;height:auto;aspect-ratio:1.4;border:1px solid #dce6e1;border-radius:9px;background:#fbfdfa}
+#impactView{background:#143b43;border:0;aspect-ratio:1.25}
+.ero-key{display:flex;gap:10px;flex-wrap:wrap;color:#4a6b62;font-size:12px;margin:9px 0}.ero-key span{display:flex;align-items:center;gap:5px}.ero-key i{height:4px;width:20px;border-radius:3px;display:inline-block}
+.ero-vectors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.ero-vectors>div{background:#eff6f2;border-radius:7px;padding:9px 11px}
+.ero-vectors small{font-size:11px;color:#577269;font-weight:650;display:block}.ero-vectors strong{font-size:16px;color:#1b514b;display:block}
+.ero-select-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:9px}.ero-select-row label{font-size:12px;color:#526f67;font-weight:660}.ero-select{width:auto;max-width:100%;font-size:13px;min-height:34px;padding:5px 8px}
+.ero-explain{background:#eff6f1;border:1px solid #d8e9df;padding:12px 15px;border-radius:8px;margin-top:13px;color:#315e53;font-size:14px;line-height:1.55}
+.ero-heat{margin-top:19px}.ero-heat .ero-canvas{aspect-ratio:2;max-height:440px;cursor:crosshair;touch-action:pan-y}
+.ero-heat-key{display:flex;align-items:center;gap:9px;font-size:12px;color:#537067;margin:9px 0}.ero-heat-key .gradient{height:9px;border-radius:5px;background:linear-gradient(90deg,#e8f4ef,#81b9c0,#e0b36b,#a15b35);flex:1;max-width:280px}
+.ero-table-wrap{overflow-x:auto}.ero-table{border-collapse:collapse;width:min(100%,780px);margin:10px auto;text-align:center;font-size:13px;white-space:nowrap}.ero-table th,.ero-table td{border-bottom:1px solid #dce8e1;padding:8px 10px}.ero-table thead{background:#eaf2ee;color:#28584f}.ero-table th:first-child,.ero-table td:first-child{text-align:left}
+@media(max-width:900px){.ero-output{grid-template-columns:1fr}.ero-metrics{grid-template-columns:repeat(2,1fr)}#impactView{aspect-ratio:1.55}}
+@media(max-width:550px){.ero-controls,.ero-mini-grid,.ero-mode-grid{grid-template-columns:1fr;gap:12px}.ero-metrics{gap:8px}.ero-metrics .lab-metric{padding:9px;min-height:84px}.ero-canvas,#impactView,.ero-heat .ero-canvas{aspect-ratio:1.15}.ero-control .lab-number{min-width:112px}.ero-output{gap:12px}}
