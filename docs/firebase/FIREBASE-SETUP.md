@@ -1,20 +1,37 @@
-# Optional Google sign-in and private cloud progress — activation plan
+# Nereida — Google sign-in, cloud progress and leaderboard
 
-Nereida currently stores a versioned expedition in the visitor's local browser and allows portable JSON backups. The website is static GitHub Pages. No Firebase project, identity provider, storage service, billing plan, or third-party data transfer is configured by this change.
+The owner-controlled project `lasci-nereida` uses Firebase Authentication (Google) and
+Realtime Database in the US (us-central1) on the Spark free plan. No billing upgrade or
+Analytics was enabled. Guest campaigns still work locally without an account, with
+JSON import/export. Firebase configuration in the static web app is a public web identifier,
+not an administrative credential.
 
-When the LaSCI owner approves cloud synchronization:
+## Deployment and maintenance
 
-1. Create **one owner-controlled Firebase project** (without Analytics; start on Spark, no billing upgrade) and register a Web application.
-2. Enable the Google provider in Firebase Authentication, with an owner-approved project name and support contact. Authorize the production origin `sudo-carlos.github.io` and, only if the owner wishes to test it, the actual private preview hostname. Use the official OAuth popup flow from a user click, optionally a redirect flow only after verifying its browser/storage requirements. Never ask for a Google password and do not store credentials or refresh tokens in game data.
-3. Create a Firestore database in production mode; choose the region after the owner approves the data location. Deploy owner-only rules, using a dedicated collection `nereidaSaves/{uid}`. The student's signed-in Firebase UID is the document ID. Never store their email, real name, profile image, OAuth access token, or credentials unless separately requested and justified. Store only the validated game-save JSON (including optional player-chosen call sign), version and server timestamp. Keep the local-only mode available for guests.
-4. Integrate with the existing RPG state validator and server revision: on first sign-in, offer to retain/merge the local expedition or restore existing cloud progress; never overwrite a higher-progress expedition silently. Preserve best per-chapter valid scores and current configuration when possible. Save after missions and on debounced changes, not each slider event. Use Firestore transactions or optimistic revision checks to handle two devices. Avoid cloud writes when signed out; retain explicit export/import fallback. On shared devices, isolate local user-scoped save from guest/other account state and clear account-specific memory when signing out.
-5. Provide a visible sign-out and delete-cloud-save action, a short privacy notice before opting in, and local export/download. Social sharing remains separate from account login and never includes account identifiers by default.
-6. Validate with two test accounts: A can read/write/delete only its own save; B cannot list or read/write A's; anonymous requests are denied; revisiting on two devices restores valid progress; conflicts are reconciled; offline and failed sync never lose local progress. Confirm the public build on desktop and mobile before enabling login. The draft rules in this directory are a proposed starting point, NOT a deployed rule set.
+- The production hostname and private preview hostname are authorized for Google sign-in.
+- The active database rules are `database.rules.json` (deploy in Realtime Database,
+  Rules tab). The earlier Firestore rules are an unused draft; do not deploy them.
+- `saves/{uid}` is owner-only. The game stores a versioned private save, an opaque rank ID,
+  revision and server time; it does not store Google email, display name, avatar, or credentials
+  in the database. Firebase Authentication itself manages the Google identity.
+- `owners/{rankId}` binds a random public identifier to its owner; it is not publicly readable.
+  `leaderboard/{rankId}` contains only the optional call sign, chapters, stars, order score,
+  and update timestamp; anonymous queries are restricted to indexed top-20 queries.
+  Ranking writes must be consistent with the private save in a single atomic update.
+- Local save is scoped to guest or the signed-in UID. A guest merge is explicit; validated
+  records retain their best stars. Revision checks detect concurrent writes.
+- Players can opt out of the hall, delete their cloud progress, sign out and export their journal.
+  The leaderboard is recreational, not a grade or a tamper-proof competitive system.
+- Monitor free-plan quotas in the Firebase console; do not upgrade billing without approval.
+- Run the RPG model tests and cloud tests when modifying game logic or persistence. Re-test
+  authorized domains, Google sign-in, save/reload, rank opt-in/out, and erase before releases.
+  The rules simulator verified private-owner access, rejected anonymous and cross-account reads,
+  accepted consistent private and ranking writes, and rejected out-of-range scores.
 
-References:
+## Documentation
 - https://firebase.google.com/docs/auth/web/google-signin
-- https://firebase.google.com/docs/firestore/security/rules-conditions
-- https://firebase.google.com/docs/firestore/pricing
-- https://firebase.google.com/docs/auth/faq-and-troubleshooting
+- https://firebase.google.com/docs/database/security
+- https://firebase.google.com/docs/database/web/read-and-write
+- https://firebase.google.com/docs/projects/learn-more#config-files-objects
 
-The Firebase web config is a public identifier, not a service account secret. Never commit an administrative key, OAuth client secret, private credentials, or unrestricted database rules to GitHub. Cloud scores would be self-reported gameplay achievements, not externally certified grades.
+Never commit server credentials, private keys, access tokens or unrestricted database rules.

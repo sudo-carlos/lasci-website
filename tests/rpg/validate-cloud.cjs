@@ -1,0 +1,25 @@
+const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
+const base=path.resolve(process.argv[2]||path.join(__dirname,'../..'));
+const C=require(path.join(base,'fluid-rpg-cloud.js'));
+require(path.join(base,'fluid-rpg-cloud-text.js'));
+const validator=x=>x&&x.records&&x.params&&x.attempts?JSON.parse(JSON.stringify(x)):null;
+const state=(time,records,other={})=>({time,records,params:{},attempts:{},started:true,name:'Test',selected:0,phase:'map',...other});
+const a=state(10,{0:{stars:3},1:{stars:1}},{attempts:{0:4},params:{0:{height:5}}});
+const b=state(20,{0:{stars:1},1:{stars:3},2:{stars:2}},{attempts:{0:2},params:{1:{test:1}}});
+const m=C.mergeProgress(a,b,validator);
+assert.deepEqual(C.score(m),{chapters:3,stars:8,score:308});
+assert.equal(m.attempts[0],4);
+assert.deepEqual(m.params,{0:{height:5},1:{test:1}});
+assert.deepEqual(C.mergeProgress(null,b,validator),b);
+assert.deepEqual(C.mergeProgress(a,null,validator),a);
+assert.equal(C.mergeProgress(null,null,validator),null);
+assert.ok(C.aliasOK('QA-Nereida'));assert.ok(C.aliasOK('探索者'));assert.ok(!C.aliasOK('a@b.com'));
+assert.ok(!C.aliasOK('aa'));assert.ok(!C.aliasOK('x'.repeat(25)));
+assert.deepEqual(C.publicRow({rankAlias:'Test',chapters:12,stars:36,uid:'private',email:'private'}),{alias:'Test',chapters:12,stars:36,score:1236});
+assert.deepEqual(C.normalizeRemote({version:1,saveJson:JSON.stringify(a)},validator),a);
+assert.equal(C.normalizeRemote({version:1,saveJson:'invalid'},validator),null);
+assert.equal(C.normalizeRemote({version:2,saveJson:JSON.stringify(a)},validator),null);
+const source=fs.readFileSync(path.join(base,'fluid-rpg-cloud-text.js'),'utf8');
+const localeRows=source.split('\n').filter(x=>/^[A-Za-z]+\|/.test(x));
+assert.ok(localeRows.length>=25);for(const row of localeRows){const v=row.split('|');assert.equal(v.length,8,v[0]);assert.ok(v.every(x=>x.trim()),v[0]);}
+console.log('PASS: merge, score, public-field isolation, aliases, corrupt saves, '+localeRows.length+' strings across seven locales');

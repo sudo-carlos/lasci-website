@@ -1,0 +1,79 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "saves": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && auth.uid == $uid && ((!newData.exists() && data.exists() && !newData.parent().parent().child('owners').child(data.child('rankId').val()).exists() && !newData.parent().parent().child('leaderboard').child(data.child('rankId').val()).exists()) || (newData.exists() && ((!data.exists() && newData.child('revision').val() == 1) || (data.exists() && newData.child('revision').val() == data.child('revision').val() + 1 && newData.child('rankId').val() == data.child('rankId').val())) && newData.parent().parent().child('owners').child(newData.child('rankId').val()).val() == auth.uid && ((newData.child('rankEnabled').val() == true && newData.parent().parent().child('leaderboard').child(newData.child('rankId').val()).child('alias').val() == newData.child('rankAlias').val() && newData.parent().parent().child('leaderboard').child(newData.child('rankId').val()).child('chapters').val() == newData.child('chapters').val() && newData.parent().parent().child('leaderboard').child(newData.child('rankId').val()).child('stars').val() == newData.child('stars').val() && newData.parent().parent().child('leaderboard').child(newData.child('rankId').val()).child('score').val() == newData.child('chapters').val() * 100 + newData.child('stars').val()) || (newData.child('rankEnabled').val() == false && !newData.parent().parent().child('leaderboard').child(newData.child('rankId').val()).exists()))))",
+        ".validate": "newData.hasChildren(['version', 'saveJson', 'revision', 'updatedAt', 'rankId', 'rankEnabled', 'rankAlias', 'chapters', 'stars']) && newData.child('chapters').isNumber() && newData.child('chapters').val() >= 0 && newData.child('chapters').val() <= 12 && newData.child('chapters').val() % 1 == 0 && newData.child('stars').isNumber() && newData.child('stars').val() >= newData.child('chapters').val() && newData.child('stars').val() <= newData.child('chapters').val() * 3 && newData.child('stars').val() % 1 == 0 && ((newData.child('rankEnabled').val() == false && newData.child('rankAlias').val() == '') || (newData.child('rankEnabled').val() == true && newData.child('chapters').val() >= 1 && newData.child('rankAlias').isString() && newData.child('rankAlias').val().length >= 3 && newData.child('rankAlias').val().length <= 24 && newData.child('rankAlias').val().matches(/^[^@<>]+$/)))",
+        "version": {
+          ".validate": "newData.val() == 1"
+        },
+        "saveJson": {
+          ".validate": "newData.isString() && newData.val().length <= 100000"
+        },
+        "revision": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() < 100000000 && newData.val() % 1 == 0"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber() && newData.val() == now"
+        },
+        "rankId": {
+          ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{32,36}$/)"
+        },
+        "rankEnabled": {
+          ".validate": "newData.isBoolean()"
+        },
+        "rankAlias": {
+          ".validate": "newData.isString() && newData.val().length <= 24"
+        },
+        "chapters": {
+          ".validate": "newData.isNumber()"
+        },
+        "stars": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "owners": {
+      "$id": {
+        ".read": "auth != null && data.val() == auth.uid",
+        ".write": "auth != null && ((!data.exists() && newData.val() == auth.uid && newData.parent().parent().child('saves').child(auth.uid).child('rankId').val() == $id) || (data.val() == auth.uid && !newData.exists() && !newData.parent().parent().child('saves').child(auth.uid).exists() && !newData.parent().parent().child('leaderboard').child($id).exists()))",
+        ".validate": "newData.isString()"
+      }
+    },
+    "leaderboard": {
+      ".read": "query.orderByChild == 'score' && query.limitToLast != null && query.limitToLast <= 20",
+      ".indexOn": [
+        "score"
+      ],
+      "$id": {
+        ".read": true,
+        ".write": "auth != null && ((!newData.exists() && root.child('owners').child($id).val() == auth.uid) || (newData.exists() && newData.parent().parent().child('owners').child($id).val() == auth.uid && newData.parent().parent().child('saves').child(auth.uid).child('rankId').val() == $id && newData.parent().parent().child('saves').child(auth.uid).child('rankEnabled').val() == true && newData.child('alias').val() == newData.parent().parent().child('saves').child(auth.uid).child('rankAlias').val() && newData.child('chapters').val() == newData.parent().parent().child('saves').child(auth.uid).child('chapters').val() && newData.child('stars').val() == newData.parent().parent().child('saves').child(auth.uid).child('stars').val()))",
+        ".validate": "newData.hasChildren(['alias', 'chapters', 'stars', 'score', 'updatedAt']) && newData.child('chapters').isNumber() && newData.child('chapters').val() >= 0 && newData.child('chapters').val() <= 12 && newData.child('chapters').val() % 1 == 0 && newData.child('stars').isNumber() && newData.child('stars').val() >= newData.child('chapters').val() && newData.child('stars').val() <= newData.child('chapters').val() * 3 && newData.child('stars').val() % 1 == 0 && newData.child('chapters').val() >= 1 && newData.child('score').val() == newData.child('chapters').val() * 100 + newData.child('stars').val()",
+        "alias": {
+          ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 24 && newData.val().matches(/^[^@<>]+$/)"
+        },
+        "chapters": {
+          ".validate": "newData.isNumber()"
+        },
+        "stars": {
+          ".validate": "newData.isNumber()"
+        },
+        "score": {
+          ".validate": "newData.isNumber()"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber() && newData.val() == now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}
