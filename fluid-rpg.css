@@ -157,3 +157,39 @@
  .adv-controls{gap:6px}
 }
 @media(max-width:370px){.adv-dpad{gap:3px}.adv-dpad>div{gap:3px}.adv-dpad button{width:30px}.adv-controls{flex-wrap:wrap}.adv-mobile-action{max-width:110px}}
+
+/* Authentication: two clear entry choices; Google is the only persistent save. */
+.rpg-mode-title{font-size:clamp(17px,2vw,22px)!important;margin:6px 0 0!important}
+.rpg-onboard-actions{display:grid;grid-template-columns:1fr;gap:9px;max-width:390px}
+.rpg-onboard-actions .rpg-btn{min-height:50px;font:700 15px/1.3 system-ui,sans-serif;text-align:center}
+.rpg-btn.google{background:#f9f8f4;color:#1d3440;border:1px solid #e8e6db;position:relative;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 4px 15px #08152155}
+.rpg-btn.google::before{content:"G";font:800 20px/1 Arial,sans-serif;color:#4285f4;flex:none}
+.rpg-btn.google:not(:disabled):hover{background:#e9f0ed}
+.rpg-btn.guest{background:#254451;border-color:#82968f;color:#f1eee3}
+.rpg-login-state{color:#f1cc88;font-size:13px;margin:7px 0 0}.rpg-login-state:empty{display:none}
+.rpg-privacy-details{color:#b8cfca;font-size:13px;line-height:1.5}.rpg-privacy-details summary{cursor:pointer;font-weight:600}.rpg-privacy-details p{font-size:13px;margin:8px 0}
+.rpg-mode{font-size:11px;color:#c6d0ca;overflow-wrap:anywhere;line-height:1.35}
+.rpg-stats{min-width:0;gap:8px}.rpg-tools{min-width:0;justify-content:flex-end}
+.rpg-tools .rpg-btn.rpg-exit{border-color:#bca3766b;color:#f1dbac}
+.rpg-exit-dialog{width:min(480px,calc(100% - 24px));max-width:calc(100% - 24px);max-height:calc(100dvh - 24px);overflow:auto;border:1px solid #78968fa0;border-radius:14px;padding:clamp(18px,4vw,30px);background:linear-gradient(150deg,#1f3847,#102430);color:#e8efe5;box-shadow:0 24px 80px #0009}
+.rpg-exit-dialog::backdrop{background:#06111bc9;backdrop-filter:blur(4px)}
+.rpg-exit-inner{display:grid;gap:12px}.rpg-exit-inner h2{font:600 clamp(23px,5vw,31px)/1.15 Georgia,serif;color:#f4daa0;margin:0;overflow-wrap:anywhere}
+.rpg-exit-inner p{font:14px/1.6 system-ui,sans-serif;color:#dae8e0;margin:0;overflow-wrap:anywhere}.rpg-exit-inner .rpg-label{color:#f1cd8c;font-size:11px;font-weight:700;letter-spacing:.14em}
+.rpg-exit-inner .exit-status{color:#f1cd8c;font-size:13px}.exit-status:empty{display:none}
+.rpg-exit-actions{display:grid;gap:8px}.rpg-exit-actions .rpg-btn{min-height:46px;font:700 14px/1.3 system-ui,sans-serif;cursor:pointer}.rpg-exit-actions .rpg-exit-discard{border-color:#b77d73;color:#ffd0c3;background:#4e343b}
+.rpg-exit-actions [hidden]{display:none!important}.rpg-exit-dialog button:focus-visible{outline:3px solid #fbd28a;outline-offset:2px}
+.adv-hotspots button{touch-action:manipulation}.adv-dpad button,.adv-mobile-action{touch-action:manipulation}
+.adv-dialog-body,.adv-bench,.adv-journal{overflow-wrap:anywhere}.adv-options button{min-width:0}
+@media(max-width:760px),(pointer:coarse){
+ .rpg-toolbar{align-items:center;flex-wrap:wrap;gap:6px}.rpg-stats{flex:1 1 100%;justify-content:space-between}.rpg-tools{width:100%;justify-content:space-between;gap:5px;flex-wrap:nowrap}.rpg-tools .rpg-btn{flex:1 1 auto;min-width:0;min-height:44px;text-align:center;padding:5px 7px;font-size:12px!important}
+ .adv-hotspots button{min-width:34px;min-height:34px}.adv-dpad button{min-height:42px;width:36px}.adv-mobile-action{min-height:42px!important}.adv-journal{max-height:min(65dvh,calc(100% - 10px))}
+ .adv-options button{min-height:56px}.rpg-onboard-actions{max-width:none}
+}
+@media(max-width:370px){.rpg-tools .rpg-btn{font-size:11px!important;padding:5px}.adv-dpad button{width:32px}.rpg-mode{font-size:10px}.adv-hotspots button{min-width:30px;min-height:32px}.adv-help summary{min-height:32px;min-width:32px}.adv-controls{gap:5px}}
+@media (orientation:landscape) and (max-height:540px){
+ .adv-playing{max-width:100%;margin-inline:auto}
+ .adv-stage{width:min(100%,calc(100dvh * 1.6667 - 78px));max-height:none}
+ .rpg-in-mission .rpg-shell{padding-top:7px}
+ .adv-head{margin-bottom:6px}.adv-head h2{font-size:19px}.adv-head p#adv-room-name{font-size:11px}
+}
+.rpg-share-include[hidden]{display:none!important}

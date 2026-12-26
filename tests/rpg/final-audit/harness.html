@@ -1,0 +1,100 @@
+<!doctype html><meta charset="utf-8"><title>Nereida audit · isolated mock</title>
+<style>body{font:14px system-ui;margin:12px;background:#e8edf0;color:#18313b}button{padding:10px}pre{white-space:pre-wrap;padding:10px;background:white;max-height:300px;overflow:auto}iframe{display:block;border:1px solid #243a48;box-sizing:content-box}</style>
+<h1>Nereida final audit</h1><button id="run">Run local audit</button><pre id="out">Ready. No cloud data will be accessed.</pre><div id="frame"></div>
+<script>
+const KEY='lasci-nereida-expedition-v1',G=KEY+':guest-session',TR=KEY+':guest-transfer',A=KEY+':account:qa-nereida-test-20261226',LG='lasci-locale-choice-v2';
+const frames=document.querySelector('#frame'),out=document.querySelector('#out'),log=x=>out.textContent+='\n'+x,failures=[],metrics=[];
+let frame,win,doc,snap;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function assert(v,k){if(!v)throw Error(k)}
+async function wait(f,k='wait',ms=4000){let t=performance.now();while(performance.now()-t<ms){if(f())return;await sleep(10)}throw Error(k)}
+function q(s){return doc.querySelector(s)}
+function click(s){let el=q(s);assert(el,s+' missing');assert(!el.disabled,s+' disabled');el.click()}
+function visible(s){let el=q(s);return !!(el&&!el.hidden&&el.getClientRects().length&&win.getComputedStyle(el).visibility!=='hidden')}
+function save(){return JSON.parse(sessionStorage.getItem(G)||'null')}
+async function load(lang='pt',w=1366,h=768){if(frame)frame.remove();frame=document.createElement('iframe');frame.width=w;frame.height=h;frame.src='__qa_game.html?lang='+lang;frames.append(frame);await new Promise((res,rej)=>{frame.onload=res;setTimeout(()=>rej(Error('iframe load')),8000)});win=frame.contentWindow;doc=frame.contentDocument;await wait(()=>doc.documentElement.dataset.lasciReady==='true'&&q('#fluid-game .rpg-game'),'game ready');}
+async function locale(l){click('[data-locale="'+l+'"]');await wait(()=>win.LaSCII18n.lang===l&&q('#lang-trigger').getAttribute('aria-busy')!=='true','locale '+l);await sleep(20)}
+async function go(target,condition){click('[data-target="'+target+'"]');await wait(condition||(()=>visible('#adv-dialog')||visible('.adv-bench')),'interaction '+target)}
+function closeDialog(){if(visible('#adv-dialog')){let b=q('#adv-dialog [data-adv="close"]')||q('#adv-dialog [data-adv="dismiss"]');b?.click()}}
+function openMap(){click('[data-action="map"]');assert(visible('.rpg-board'),'map')}
+function best(i,wrong=false){let c=win.FluidRPGModel.chapters[i],d=win.NereidaAdventureData.missions[i],best=null;function visit(j,p){if(j===c.controls.length){let r=win.FluidRPGModel.solve(i,p);if(wrong?!r.ok&&!best:r.ok&&(!best||r.eff>best.r.eff))best={p,r};return}for(let v of d.values[j])visit(j+1,{...p,[c.controls[j].key]:v})}visit(0,{});return best.p}
+function input(s,v){let e=q(s);assert(e,s);e.value=String(v);e.dispatchEvent(new win.Event('input',{bubbles:true}))}
+function resize(w,h){frame.width=w;frame.height=h;doc.documentElement.getBoundingClientRect()}
+const sizes=[[1920,1080],[1366,768],[1024,768],[820,1180],[768,1024],[430,932],[390,844],[360,800],[320,568],[844,390]],languages=['pt','en','fr','es','de','zh','ja'];
+function measure(label,l,w,h){
+ const de=doc.documentElement;assert(win.LaSCII18n.lang===l,'language mismatch '+l);const cw=de.clientWidth,ch=de.clientHeight;let errs=[];
+ if(de.scrollWidth>cw+1)errs.push('document overflow '+de.scrollWidth+'/'+cw);
+ const stage=q('.adv-stage');if(stage){const r=stage.getBoundingClientRect(),canvas=q('#adv-scene').getBoundingClientRect();if(r.width<170||r.height<100)errs.push('scene too small '+r.width+'/'+r.height);if(Math.abs(canvas.width/canvas.height-5/3)>.07)errs.push('distorted canvas '+canvas.width+'/'+canvas.height)}
+ for(const sel of ['#rpg-exit-dialog[open]','#nereida-share-dialog[open]']){const x=q(sel);if(x){const r=x.getBoundingClientRect();if(r.width>cw+1||r.height>ch+1||r.x< -1||r.right>cw+1||r.top< -1||r.bottom>ch+1)errs.push('modal outside '+sel+' '+JSON.stringify(r.toJSON()))}}
+ for(const sel of ['.rpg-toolbar','.adv-head','.rpg-onboard-actions','.rpg-panel','.adv-journal:not([hidden])','.adv-bench','.adv-dialog:not([hidden])','.adv-options','.rpg-exit-actions','.rpg-share-grid'])for(const x of doc.querySelectorAll(sel)){if(!x.getClientRects().length)continue;if(x.scrollWidth>x.clientWidth+2)errs.push('internal overflow '+sel+' '+x.scrollWidth+'/'+x.clientWidth)}
+ const r={label,l,w,h,errs};metrics.push(r);if(errs.length)failures.push(r);
+}
+async function matrix(label,l){for(const [w,h] of sizes){resize(w,h);await sleep(16);measure(label,l,w,h)}}
+async function fullChapter(i){const D=win.NereidaAdventureData.missions[i],M=win.FluidRPGModel.chapters[i];click('[data-action="mission"]');await wait(()=>visible('#adv-scene'));closeDialog();
+ if(i===0){await go('door');assert(q('#adv-dialog').innerText.includes(win.NereidaAdventureData.t('doorLocked','pt')),'locked door');closeDialog();await go('locker');assert(q('#adv-dialog').innerText.includes(win.NereidaAdventureData.t('lockerLocked','pt')),'locked cabinet');closeDialog()}
+ for(const [id,n] of [['partner',1],['locker',2],['diagram',3],['crew',4]]){await go(id,()=>q('#adv-count')?.textContent===n+'/4');closeDialog()}
+ await go('terminal',()=>visible('#adv-reading'));input('#adv-reading','0');if(D.extra)input('#adv-reading-2','0');click('[data-adv="cal"]');assert(q('#adv-cal-feedback').textContent.length>0,'wrong calibration rejected');
+ input('#adv-reading',D.value);if(D.extra)input('#adv-reading-2',D.extra.value);click('[data-adv="cal"]');assert(!visible('#adv-reading'),'calibration accepted');closeDialog();
+ await go('door',()=>q('#adv-room-name')?.textContent===win.NereidaAdventureData.t('workRoom','pt'));closeDialog();
+ await go('shelf');closeDialog();await go('bench',()=>visible('.adv-bench'));assert(q('[data-adv="trial"]').disabled,'trial before parts');
+ let wrong=best(i,true);for(let j=0;j<M.controls.length;j++)click('[data-part="'+j+'"][data-value="'+wrong[M.controls[j].key]+'"]');click('[data-adv="trial"]');await wait(()=>visible('[data-adv="retry"]'),'incorrect trial rejected');click('[data-adv="retry"]');let solution=best(i);for(let j=0;j<M.controls.length;j++)click('[data-part="'+j+'"][data-value="'+solution[M.controls[j].key]+'"]');
+ click('[data-adv="trial"]');await wait(()=>visible('[data-adv="finish"]'),'correct trial');click('[data-adv="finish"]');assert(visible('.rpg-debrief'),'debrief');
+ assert(save().records[i].stars===3,'3 stars '+i);if(i<11)click('[data-action="next"]');log('Chapter '+(i+1)+' · 3 stars · both rooms, all clues, wrong/correct calibration and trial');
+}
+async function run(){
+ out.textContent='Running…';snap={sess:[G,TR].map(k=>[k,sessionStorage.getItem(k)]),local:[KEY,A,LG].map(k=>[k,localStorage.getItem(k)])};
+ try{
+ sessionStorage.removeItem(G);sessionStorage.removeItem(TR);localStorage.removeItem(KEY);localStorage.removeItem(A);
+ await load();assert(visible('#rpg-login-options'),'welcome');assert(!q('#rpg-name')&&!q('#rpg-file'),'no call sign/file login');assert(!q('[data-action="export"]')&&!q('[data-action="import"]'),'no guest persistence workaround');
+ win.__qaCloud.mode('cancel');click('[data-cloud-action="login"]');await sleep(30);assert(visible('#rpg-login-options'),'cancel login stays welcome');
+ win.__qaCloud.mode('fail');click('[data-cloud-action="login"]');await sleep(30);assert(q('.rpg-login-state').textContent===win.NereidaCloudText.get('loginError','pt'),'login error message');
+ win.__qaCloud.mode('success');click('[data-action="start"]');assert(save()?.started&&!localStorage.getItem(KEY),'session guest only');
+ click('[data-action="exit"]');assert(q('#rpg-exit-dialog').open,'exit modal');click('[data-exit="stay"]');assert(visible('.rpg-board'),'stay preserves');
+ let ev=new win.Event('beforeunload',{cancelable:true});win.dispatchEvent(ev);assert(ev.defaultPrevented,'native beforeunload armed');
+ click('a[href="pesquisa.html"]');assert(q('#rpg-exit-dialog').open,'site link intercepted');click('[data-exit="stay"]');
+ log('Guest entry, canceled/failed Google sign-in, stay, native warning and navigation interception PASS');
+ for(let i=0;i<12;i++)await fullChapter(i);
+ let completed=save();assert(Object.keys(completed.records).length===12,'all chapters');click('[data-share-index]');await wait(()=>!q('#nereida-card-download')?.disabled,'share card');assert(q('#nereida-share-dialog')?.open,'share');q('.rpg-share-close').click();
+ // Verify every size / language across welcome, map, journal, mission, notebook, calibration/assembly, trial, debrief, share and exit.
+ for(const l of languages){
+  // Start at completed debrief and switch language using the site's own picker.
+  if(save()?.phase!=='debrief'){openMap();click('[data-node="11"]');click('[data-action="redo"]');closeDialog();/* check debrief via prior saved completion instead below */}
+  await locale(l);
+  // The final debrief is reached using the current chapter completion; completed campaign can still be explored.
+  if(visible('.rpg-debrief')){await matrix('debrief',l);click('[data-share-index]');await wait(()=>q('#nereida-share-dialog')?.open,'share open');await matrix('share',l);q('.rpg-share-close').click()}
+  openMap();await matrix('map',l);
+  click('[data-action="journal"]');await matrix('journal',l);
+  openMap();click('[data-node="0"]');click('[data-action="redo"]');closeDialog();await matrix('mission',l);
+  click('[data-adv="notebook"]');await matrix('notebook',l);click('#adv-journal [data-adv="notebook"]');
+  await go('partner',()=>q('#adv-count').textContent==='1/4');await matrix('dialog',l);closeDialog();
+  click('[data-action="exit"]');await matrix('guest exit',l);click('[data-exit="stay"]');
+  // Work through calibration and bench with translated UI.
+  for(const [id,n] of [['locker',2],['diagram',3],['crew',4]]){await go(id,()=>q('#adv-count').textContent===n+'/4');closeDialog()}
+  await go('terminal',()=>visible('#adv-reading'));await matrix('calibration',l);input('#adv-reading',win.NereidaAdventureData.missions[0].value);click('[data-adv="cal"]');closeDialog();
+  await go('door',()=>q('#adv-room-name').textContent===win.NereidaAdventureData.t('workRoom',l));closeDialog();await go('shelf');closeDialog();await go('bench',()=>visible('.adv-bench'));await matrix('bench',l);
+  const sol=best(0);for(const [j,c] of win.FluidRPGModel.chapters[0].controls.entries())click('[data-part="'+j+'"][data-value="'+sol[c.key]+'"]');
+  click('[data-adv="trial"]');await wait(()=>visible('[data-adv="finish"]'),'trial');await matrix('trial',l);click('[data-adv="finish"]');await matrix('debrief',l);
+  click('[data-share-index]');await wait(()=>q('#nereida-share-dialog')?.open,'share');await matrix('share',l);q('.rpg-share-close').click();
+  // Leave without saving only on the test guest; restore a fixture with a fresh page below.
+  click('[data-action="exit"]');click('[data-exit="discard"]');assert(!save()&&visible('#rpg-login-options'),'discard clears guest');await matrix('welcome',l);
+  sessionStorage.setItem(G,JSON.stringify({...completed,phase:'debrief',selected:11}));await load(l,1366,768);
+  log('Layout states, '+l+' · '+sizes.length+' sizes');
+ }
+ // Explicit guest-to-Google transfer, with interrupted login, offline sync, then retry.
+ await locale('pt');openMap();click('[data-node="0"]');click('[data-action="redo"]');closeDialog();await go('partner',()=>q('#adv-count').textContent==='1/4');closeDialog();
+ click('[data-action="exit"]');win.__qaCloud.mode('cancel');click('[data-exit="save"]');await wait(()=>q('.exit-status')?.textContent===win.NereidaCloudText.get('exitFailed','pt'),'cancel save notice');assert(save().adventure[0].seen.length===1,'cancel preserves clue');
+ win.__qaCloud.mode('offline');click('[data-exit="save"]');await wait(()=>q('.exit-status')?.textContent===win.NereidaCloudText.get('exitFailed','pt'),'offline notice');assert(save().adventure[0].seen.length===1,'offline keeps guest');assert(win.__qaCloud.get().user,'mock signed in');assert(!q('[data-exit="save"]').disabled,'retry available');
+ win.__qaCloud.mode('success');click('[data-exit="save"]');await wait(()=>visible('#rpg-login-options'),'save then exit');assert(!save(),'guest cleared only after save');assert(win.__qaCloud.get().remote.adventure[0].seen.includes('partner'),'remote preserved clue');
+ click('[data-cloud-action="login"]');await wait(()=>visible('#adv-scene'),'resume account');assert(q('#adv-count').textContent==='1/4','Google resume mid chapter');assert(win.__qaCloud.get().remote.records[11],'Google resume completed campaign');
+ // Signed-in exit preserves data and disables native warning after confirmed sync.
+ await wait(()=>!win.__qaCloud.get().dirty);ev=new win.Event('beforeunload',{cancelable:true});win.dispatchEvent(ev);assert(!ev.defaultPrevented,'synced account has no warning');
+ click('[data-action="exit"]');assert(!q('[data-exit="discard"]'),'account exit no discard');await wait(()=>!q('[data-exit="save"]').disabled,'account save ready');click('[data-exit="save"]');await wait(()=>visible('#rpg-login-options'),'account saved exit');
+ log('Mock Google transfer / cancellation / offline retry / restore / signed-in exit PASS');
+ log('LAYOUT CHECKS '+metrics.length+'; FAILURES '+failures.length);
+ for(const x of failures.slice(0,80))log(JSON.stringify(x));
+ window.auditResult={metrics,failures,complete:true};log('DONE');
+ }catch(err){log('ERROR: '+err.stack);log('LAYOUT CHECKS '+metrics.length+'; FAILURES '+failures.length);for(const x of failures.slice(0,80))log(JSON.stringify(x));window.auditResult={metrics,failures,error:String(err),complete:true}}
+ finally{try{frame?.remove();for(const [k,v]of snap.sess){if(v==null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v)}for(const [k,v]of snap.local){if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}}catch(err){log('restore '+err)}}
+}
+document.querySelector('#run').onclick=()=>{document.querySelector('#run').disabled=true;run()};
+</script>
