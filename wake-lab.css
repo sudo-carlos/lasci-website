@@ -1,0 +1,34 @@
+/* LaSCI experiment 04: computed wake atlas */
+.wake-choices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:10px}
+.wake-shape{padding:12px 8px 11px;border:1px solid #cfdfd7;border-radius:9px;background:#f6faf7;color:#2d5b53;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:95px;font-weight:680;font-size:13px;line-height:1.3;text-align:center}
+.wake-shape svg{width:52px;height:40px;display:block;fill:#26716b;stroke:#1a5c58;stroke-width:1;flex:none}
+.wake-shape[aria-pressed="true"]{background:#e1f0e9;border-color:#1b655d;box-shadow:inset 0 0 0 1px #1b655d;color:#174d49}
+.wake-control-title{font-weight:700;color:#315d54;font-size:14px}
+.wake-controls-bottom{display:flex;gap:20px;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;padding-top:17px;margin-top:17px;border-top:1px solid var(--line)}
+.wake-control-group{min-width:0}.wake-control-group .wake-control-title{display:block;margin-bottom:6px}
+.wake-choice-row{display:flex;gap:5px;flex-wrap:wrap;background:#e8f1ed;padding:4px;border-radius:8px;border:1px solid #d4e3dc}
+.wake-choice-row button{border:0;background:transparent;padding:9px 12px;border-radius:5px;color:#365e56;font-size:13px;font-weight:700}
+.wake-choice-row button[aria-pressed="true"]{background:#175d58;color:white}
+.wake-controls-bottom .lab-caption{max-width:410px;margin:0}
+.wake-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:19px 0}
+.wake-metrics .lab-metric{min-height:80px}.wake-metrics strong{font:720 clamp(20px,2.5vw,28px)/1.24 var(--sans);display:block;color:#1d514b;margin:5px 0;overflow-wrap:anywhere}
+.wake-panel{padding:23px;border:1px solid #d5e2db;background:#fff;border-radius:14px;box-shadow:0 8px 24px #143e3908}
+.wake-visual-wrap{position:relative;border-radius:8px;background:#eff5f2;overflow:hidden;border:1px solid #d5e4dd}
+#wakeView{display:block;width:100%;height:auto;aspect-ratio:2.04}
+.wake-load{position:absolute;inset:0;background:#eaf3eeeb;display:flex;align-items:center;justify-content:center;color:#275c55;font-weight:700;padding:20px;text-align:center;z-index:2}.wake-load[hidden]{display:none}
+.wake-scale-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;color:#4e6d65;margin:11px 0 8px}
+.wake-scale{height:12px;border-radius:5px;min-width:90px;max-width:300px;flex:1;background:linear-gradient(90deg,#2460a2,#f8f6e9,#b9463e)}
+.wake-playback{background:#f4f8f5;border:1px solid #dce9e2;border-radius:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-top:12px}
+.wake-playback button,.wake-select{background:white;color:#275b53;border:1px solid #b9d2c6;border-radius:6px;padding:8px 10px;font-size:12px;font-weight:700}
+.wake-playback input[type=range]{min-width:100px;flex:1;accent-color:#165d5b}
+.wake-time{font-size:12px;font-weight:700;color:#244e48;white-space:nowrap}
+.wake-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:17px;margin-top:19px;align-items:start}
+#wakeSignal{display:block;width:100%;height:auto;aspect-ratio:1.65;border-radius:8px;border:1px solid #dce9e2;background:#fbfdfa}
+.wake-insight{background:#eef6f1;border:1px solid #d9e9df;border-radius:9px;padding:13px;color:#315c50;font-size:14px;line-height:1.55}
+.wake-table-wrap{overflow:auto}.wake-table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:13px}.wake-table th,.wake-table td{padding:10px 7px;text-align:center;border-bottom:1px solid #dce8e1}.wake-table th:first-child,.wake-table td:first-child{text-align:left}.wake-table thead{background:#eaf2ee;color:#29554e}.wake-table tr.selected{background:#edf5ef}.wake-table button{border:0;padding:0;background:transparent;text-align:left;font:inherit;font-weight:680;color:#185f57;text-decoration:underline;text-underline-offset:3px}
+.wake-probe-key{display:flex;gap:9px;align-items:center;flex-wrap:wrap;color:#546f66;font-size:12px;margin-top:9px}.wake-probe-key i{width:22px;height:3px;background:#ad7441;display:inline-block;border-radius:3px}
+.wake-domain{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.wake-domain>div{background:#f4f8f5;border:1px solid #dfebe3;border-radius:8px;padding:12px;color:#3a665b;font-size:13px}
+.wake-domain strong{display:block;font-size:15px;color:#214b43;margin-bottom:4px}
+@media(max-width:870px){.wake-grid{grid-template-columns:1fr}.wake-choices{grid-template-columns:repeat(3,minmax(0,1fr))}.wake-metrics{grid-template-columns:repeat(2,1fr)}.wake-controls-bottom{align-items:start}}
+@media(max-width:560px){.wake-choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.wake-shape{min-height:80px;font-size:12px}.wake-shape svg{height:33px}.wake-control-group{width:100%}.wake-choice-row button{flex:1;padding:8px 6px;font-size:12px}.wake-panel{padding:13px}.wake-grid{gap:12px}.wake-playback{padding:8px;gap:6px}.wake-playback input[type=range]{flex-basis:65%}#wakeView{aspect-ratio:1.9}#wakeSignal{aspect-ratio:1.2}.wake-domain{grid-template-columns:1fr}.wake-metrics .lab-metric{padding:10px}.wake-table th,.wake-table td{padding:8px 5px}}
