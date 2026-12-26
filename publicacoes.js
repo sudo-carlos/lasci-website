@@ -72,7 +72,7 @@ function card(p){
  detail.append(record);main.append(detail);
  const actions=make('div','entry-actions'),go=make('a','entry-link',tr('Acessar publicação','Open publication'));go.href=p.url;go.target='_blank';go.rel='noopener noreferrer';go.setAttribute('aria-label',I.format('Acessar publicação: {0}','Open publication: {0}',[p.title]));
  const bib=make('button','citation-button',tr('Exportar BibTeX','Export BibTeX'));bib.type='button';bib.addEventListener('click',()=>saveBib([p],'lasci-'+p.year+'-'+p.id+'.bib'));actions.append(go,bib);
- if(p.image){const img=make('img','entry-image');img.src=p.image;img.loading='lazy';img.decoding='async';img.alt=tr('Imagem científica','Scientific image')+': '+p.title;const a=make('a','entry-image-link');a.href=p.url;a.target='_blank';a.rel='noopener noreferrer';a.append(img);actions.prepend(a)}
+ if(p.image){const img=make('img','entry-image');img.src=p.image;img.loading='lazy';img.decoding='async';img.alt=tr('Imagem científica','Scientific image')+': '+p.title;if(p.imageWidth&&p.imageHeight){img.width=p.imageWidth;img.height=p.imageHeight}const a=make('a','entry-image-link');a.href=p.url;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('aria-label',I.format('Acessar publicação: {0}','Open publication: {0}',[p.title]));img.addEventListener('error',()=>a.remove(),{once:true});a.append(img);actions.prepend(a)}
  article.append(main,actions);return article;
 }
 function render(){

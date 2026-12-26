@@ -27,7 +27,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Kombiniert experimentell validierte CFD und Antwortflächenmethodik zur Steigerung der Förderhöhe einer Kreiselpumpe bei minimalem Wirkungsgradverlust.",
       "zh": "结合经实验验证的 CFD 和响应面法，提高离心泵扬程并将效率损失减至最低。",
       "ja": "実験で検証したCFDと応答曲面法を組み合わせ、遠心ポンプの効率低下を最小限に抑えつつ揚程を向上させます。"
-    }
+    },
+    "image": "images/publications/pub-32.webp",
+    "imageWidth": 1000,
+    "imageHeight": 663
   },
   {
     "year": 2026,
@@ -62,7 +65,9 @@ const LASCI_PUBLICATIONS = [
       "de": "Ein PINN berücksichtigt instationäre Wärmeleitung und eine bewegte Wärmequelle für 3D-Temperaturfelder beim MIG-Schweißen, validiert mit Thermoelementen.",
       "zh": "利用 PINN 考虑瞬态热传导与移动热源，预测 MIG 焊接三维温度场，并通过热电偶数据验证。",
       "ja": "PINNに非定常熱伝導と移動熱源を組み込み、MIG溶接の3次元温度場を予測し、熱電対で検証します。"
-    }
+    },
+    "imageWidth": 1976,
+    "imageHeight": 505
   },
   {
     "year": 2026,
@@ -95,7 +100,9 @@ const LASCI_PUBLICATIONS = [
       "de": "Eine auf der Reinwasserturbulenz beruhende Methode bestimmt erosionsgefährdete Bereiche und verfolgt den Wirkungsgradverlust von Francis-Turbinen.",
       "zh": "基于清水流动湍流的诊断方法识别易冲蚀区域并跟踪法兰西斯水轮机效率下降。",
       "ja": "清水流れの乱流に基づき、フランシス水車の侵食危険領域と効率低下を評価します。"
-    }
+    },
+    "imageWidth": 891,
+    "imageHeight": 623
   },
   {
     "year": 2026,
@@ -123,7 +130,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Untersucht den Einfluss von Partikelgröße und -konzentration auf Sedimentablagerungen in mäandrierenden Strömungen.",
       "zh": "研究颗粒尺寸和浓度对蜿蜒水流中泥沙沉积的影响。",
       "ja": "蛇行流における粒径と粒子濃度が土砂堆積に及ぼす影響を研究します。"
-    }
+    },
+    "image": "images/publications/pub-3.webp",
+    "imageWidth": 1000,
+    "imageHeight": 567
   },
   {
     "year": 2026,
@@ -158,7 +168,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Ein reduziertes Zwei-Gleichungs-Modell unterscheidet Vorläufer und Aggregate und nutzt Wandschubspannung zur Vorhersage mineralischer Ablagerungen.",
       "zh": "采用双方程降阶模型区分前驱颗粒与聚集体，并利用壁面剪切应力预测管道和装置内的无机沉积。",
       "ja": "2式の縮約モデルで前駆粒子と凝集体を区別し、壁面せん断応力から配管・機器の無機析出を予測します。"
-    }
+    },
+    "image": "images/publications/pub-4.webp",
+    "imageWidth": 851,
+    "imageHeight": 414
   },
   {
     "year": 2026,
@@ -196,7 +209,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Vergleicht fünf Regressionsverfahren zur Vorhersage der Laserschweißnahtgeometrie von Aluminium 5083-H112 anhand eines kleinen variablen Datensatzes.",
       "zh": "比较五种回归方法，基于小规模且变化较大的实验数据预测 5083-H112 铝合金激光焊缝几何。",
       "ja": "少量で変動の大きい実験データから5083-H112アルミニウムのレーザ溶接ビード形状を予測する5種類の回帰手法を比較します。"
-    }
+    },
+    "image": "images/publications/pub-5.webp",
+    "imageWidth": 1000,
+    "imageHeight": 463
   },
   {
     "year": 2025,
@@ -236,7 +252,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Experimentelle und numerische Charakterisierung der Mikrostruktur und mechanischen Eigenschaften einer mittels WAAM gefertigten Kohlenstoffstahlwand.",
       "zh": "结合实验与数值分析，表征电弧增材制造碳钢壁中的微观组织与机械性能差异。",
       "ja": "WAAMで製造した炭素鋼壁の微細組織と機械特性の差異を実験・数値解析で評価します。"
-    }
+    },
+    "image": "images/publications/pub-6.webp",
+    "imageWidth": 1000,
+    "imageHeight": 514
   },
   {
     "year": 2025,
@@ -262,7 +281,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Diskutiert Schweißtechnologien, Nachhaltigkeit und Umweltprobleme beim Fügen von Werkstoffen.",
       "zh": "探讨焊接技术、可持续性及材料连接工艺的环境挑战。",
       "ja": "溶接技術と持続可能性、材料接合プロセスの環境課題を論じます。"
-    }
+    },
+    "image": "images/publications/pub-7.webp",
+    "imageWidth": 1000,
+    "imageHeight": 581
   },
   {
     "year": 2025,
@@ -289,7 +311,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Vergleicht verdünnte und dichte Euler–Lagrange-Formulierungen für zirkulierende Wirbelschichten mit einem stochastischen Kollisionsmodell.",
       "zh": "比较循环流化床提升管中稀相和密相欧拉–拉格朗日模型，评估随机碰撞模型。",
       "ja": "循環流動層ライザーの希薄・高濃度Euler–Lagrangeモデルを比較し、確率的衝突モデルを評価します。"
-    }
+    },
+    "image": "images/publications/pub-8.webp",
+    "imageWidth": 781,
+    "imageHeight": 1000
   },
   {
     "year": 2024,
@@ -317,7 +342,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Bewertet Parameter, die die Flüssigkeitsfilmbildung in Strömungen beeinflussen.",
       "zh": "评估影响流动中液膜形成的参数。",
       "ja": "流れ中の液膜形成に影響するパラメータを評価します。"
-    }
+    },
+    "image": "images/publications/pub-9.webp",
+    "imageWidth": 1000,
+    "imageHeight": 610
   },
   {
     "year": 2023,
@@ -383,7 +411,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Vergleicht Blindvorhersagen mehrerer Forschungsgruppen mit stationären Experimenten an einer Gezeitenstromturbine.",
       "zh": "将多个研究团队的盲预测与潮流能水轮机稳态流动实验进行比较。",
       "ja": "複数研究グループのブラインド予測を潮流タービンの定常流実験と比較します。"
-    }
+    },
+    "image": "images/publications/pub-10.webp",
+    "imageWidth": 1000,
+    "imageHeight": 821
   },
   {
     "year": 2023,
@@ -411,7 +442,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Untersucht mit numerischen Simulationen den laminar-turbulenten Übergang an Tragflächenprofilen.",
       "zh": "通过数值模拟研究翼型绕流的层流–湍流转捩。",
       "ja": "数値シミュレーションで翼型周りの層流から乱流への遷移を研究します。"
-    }
+    },
+    "image": "images/publications/pub-20.webp",
+    "imageWidth": 1000,
+    "imageHeight": 546
   },
   {
     "year": 2022,
@@ -440,7 +474,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Untersucht mit LES den Einfluss von Partikelkollisionen auf die Erosionsvorhersage in Zyklonen.",
       "zh": "利用大涡模拟研究颗粒间碰撞对旋风分离器冲蚀预测的影响。",
       "ja": "LESによりサイクロン内侵食予測に及ぼす粒子間衝突の影響を調べます。"
-    }
+    },
+    "image": "images/publications/pub-11.webp",
+    "imageWidth": 1000,
+    "imageHeight": 844
   },
   {
     "year": 2021,
@@ -473,7 +510,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Übersichtsarbeit zu CFD-Ansätzen für Flüssig-Feststoff-Suspensionen in Rohren, Grenzen und Forschungsperspektiven.",
       "zh": "综述管道内液固浆体输运的 CFD 方法、局限和研究方向。",
       "ja": "管路内の液固スラリー輸送に関するCFD手法、その限界と研究課題を概説します。"
-    }
+    },
+    "image": "images/publications/pub-12.webp",
+    "imageWidth": 1000,
+    "imageHeight": 423
   },
   {
     "year": 2021,
@@ -500,7 +540,9 @@ const LASCI_PUBLICATIONS = [
       "de": "Untersucht dynamische Netzverfahren zur Vorhersage der Geometrieentwicklung erodierter Oberflächen.",
       "zh": "研究利用动态网格预测冲蚀表面几何形状演化的方法。",
       "ja": "侵食表面の形状変化を予測する動的メッシュ手法を研究します。"
-    }
+    },
+    "imageWidth": 960,
+    "imageHeight": 540
   },
   {
     "year": 2021,
@@ -527,7 +569,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Untersucht verjüngte Siliziumnitrid-Wellenleiter zur Verbesserung der Empfindlichkeit kompakter Brechungsindexsensoren.",
       "zh": "研究渐缩氮化硅波导几何，以提高紧凑型折射率传感器的灵敏度。",
       "ja": "小型屈折率センサーの感度向上を目指し、テーパ状窒化ケイ素導波路の形状を検討します。"
-    }
+    },
+    "image": "images/publications/pub-14.webp",
+    "imageWidth": 975,
+    "imageHeight": 542
   },
   {
     "year": 2020,
@@ -555,7 +600,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Vergleicht numerisch zwei Geometrien zur Minderung der Erosion in Rohrbögen.",
       "zh": "数值比较两种用于减轻弯管冲蚀的几何方案。",
       "ja": "配管曲がり部の侵食を軽減する2種類の形状を数値的に比較します。"
-    }
+    },
+    "image": "images/publications/pub-15.webp",
+    "imageWidth": 1000,
+    "imageHeight": 728
   },
   {
     "year": 2020,
@@ -581,7 +629,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Koppelt Erosionsvorhersage und Netzänderung zur Abschätzung des Wanddickenverlusts eines konventionellen 90°-Rohrbogens.",
       "zh": "将冲蚀预测与网格演化耦合，估算传统 90° 弯管壁厚损失。",
       "ja": "侵食予測とメッシュ変化を連成し、従来型90°エルボの肉厚減少を推定します。"
-    }
+    },
+    "image": "images/publications/pub-16.webp",
+    "imageWidth": 1000,
+    "imageHeight": 657
   },
   {
     "year": 2020,
@@ -608,7 +659,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Bewertet ein optimiertes k–ε-Turbulenzmodell für Umströmungen stumpfer Körper.",
       "zh": "评估优化 k–ε 湍流模型在钝体绕流中的表现。",
       "ja": "鈍頭物体周りの流れに対する最適化k–ε乱流モデルを評価します。"
-    }
+    },
+    "image": "images/publications/pub-17.webp",
+    "imageWidth": 1000,
+    "imageHeight": 416
   },
   {
     "year": 2020,
@@ -636,7 +690,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Untersucht die Wärmestromschätzung mit vereinfachten Modellen und dem Konzept der Abweichungszeit.",
       "zh": "研究采用简化模型和偏差时间概念估算热流密度的方法。",
       "ja": "簡略化モデルと偏差時間の概念を用いた熱流束推定を研究します。"
-    }
+    },
+    "image": "images/publications/pub-18.webp",
+    "imageWidth": 1000,
+    "imageHeight": 509
   },
   {
     "year": 2020,
@@ -663,7 +720,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Untersucht den Einfluss zufälliger Störungen auf die zeitliche Stabilität einer inkompressiblen ebenen Nachlaufströmung.",
       "zh": "研究随机扰动对不可压缩平面尾流时间稳定性的影响。",
       "ja": "ランダム擾乱が非圧縮性平面後流の時間的安定性に及ぼす影響を調べます。"
-    }
+    },
+    "image": "images/publications/pub-19.webp",
+    "imageWidth": 1000,
+    "imageHeight": 517
   },
   {
     "year": 2019,
@@ -689,7 +749,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Bewertet experimentell das energetische Potenzial von Eucalyptus urosemente für die Biomasseproduktion in Brasilien.",
       "zh": "通过实验评估 Eucalyptus urosemente 在巴西生物质生产中的能源潜力。",
       "ja": "ブラジルのバイオマス生産に向けたEucalyptus urosementeのエネルギー利用可能性を実験的に評価します。"
-    }
+    },
+    "image": "images/publications/pub-21.webp",
+    "imageWidth": 1000,
+    "imageHeight": 300
   },
   {
     "year": 2018,
@@ -715,7 +778,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Vergleicht Dichteinterpolationsverfahren bei der numerischen Simulation eines Wassertropfenaufpralls.",
       "zh": "比较密度插值方案对水滴撞击飞溅数值模拟的影响。",
       "ja": "水滴衝突・飛散の数値計算における密度補間法の影響を比較します。"
-    }
+    },
+    "image": "images/publications/pub-22.webp",
+    "imageWidth": 879,
+    "imageHeight": 792
   },
   {
     "year": 2017,
@@ -744,7 +810,9 @@ const LASCI_PUBLICATIONS = [
       "de": "Analysiert, wie Partikelkollisionen den Verschleiß von Rohrbögen in Gas-Feststoff-Strömungen verändern.",
       "zh": "分析气固两相流中颗粒碰撞改变弯管磨损的机理。",
       "ja": "気固二相流において粒子間衝突がエルボ摩耗を変化させる機構を解析します。"
-    }
+    },
+    "imageWidth": 960,
+    "imageHeight": 540
   },
   {
     "year": 2017,
@@ -771,7 +839,9 @@ const LASCI_PUBLICATIONS = [
       "de": "Bewertet mit CFD eine verdrillte Rohrwand, die Drall erzeugt und Partikel vor dem Rohrbogen umverteilt.",
       "zh": "通过 CFD 评估扭转管壁诱导旋流、在弯管上游重新分布颗粒的效果。",
       "ja": "ねじれ管壁が旋回流を生み、エルボ上流で粒子を再分散させる効果をCFDで評価します。"
-    }
+    },
+    "imageWidth": 960,
+    "imageHeight": 540
   },
   {
     "year": 2017,
@@ -796,7 +866,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Die Dissertation untersucht Rohrbogenerosion mit Euler–Lagrange-Simulationen und schlägt eine verdrillte Wand zur Partikelumverteilung und Verschleißminderung vor.",
       "zh": "博士论文基于欧拉–拉格朗日模拟分析弯管冲蚀，提出扭转管壁以重新分布颗粒并减轻峰值磨损。",
       "ja": "博士論文ではEuler–Lagrangeシミュレーションで曲がり部の侵食を解析し、粒子再分散とピーク摩耗低減のためのねじれ管壁を提案します。"
-    }
+    },
+    "image": "images/publications/pub-25.webp",
+    "imageWidth": 1000,
+    "imageHeight": 837
   },
   {
     "year": 2016,
@@ -823,7 +896,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Untersucht ein verdrilltes Einlegeband zur Veränderung des Partikeltransports und Minderung der Rohrbogenerosion.",
       "zh": "研究在管道内安装扭带以改变颗粒输运并减少弯管冲蚀。",
       "ja": "管内のねじりテープによって粒子輸送を変化させ、曲がり部の侵食を軽減する方法を検討します。"
-    }
+    },
+    "image": "images/publications/pub-26.webp",
+    "imageWidth": 1000,
+    "imageHeight": 941
   },
   {
     "year": 2016,
@@ -850,7 +926,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Untersucht die kombinierten Einflüsse von Wandrauheit und Partikelkollisionen auf die Rohrbogenerosion.",
       "zh": "研究壁面粗糙度和颗粒间碰撞对弯管冲蚀的共同影响。",
       "ja": "壁面粗さと粒子間衝突が配管曲がり部の侵食に及ぼす複合的影響を調べます。"
-    }
+    },
+    "image": "images/publications/pub-27.webp",
+    "imageWidth": 576,
+    "imageHeight": 1000
   },
   {
     "year": 2016,
@@ -879,7 +958,9 @@ const LASCI_PUBLICATIONS = [
       "de": "Vergleicht Standard-Rohrbögen mit Wirbelkammerbögen, um die Partikelpolsterung und lokale Verschleißminderung zu erklären.",
       "zh": "比较普通弯管和涡流腔弯管，解释颗粒缓冲效应与局部磨损降低。",
       "ja": "従来型エルボと渦室付きエルボを比較し、粒子緩衝効果と局所摩耗低減を説明します。"
-    }
+    },
+    "imageWidth": 960,
+    "imageHeight": 540
   },
   {
     "year": 2015,
@@ -906,7 +987,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Untersucht numerisch den Einfluss der Partikelmassenbeladung auf die Erosion in Rohrbögen.",
       "zh": "数值研究颗粒质量负载对管道弯头冲蚀的影响。",
       "ja": "粒子質量負荷がエルボ侵食に及ぼす影響を数値的に調べます。"
-    }
+    },
+    "image": "images/publications/pub-28.webp",
+    "imageWidth": 1000,
+    "imageHeight": 1000
   },
   {
     "year": 2015,
@@ -931,7 +1015,10 @@ const LASCI_PUBLICATIONS = [
       "de": "Die Masterarbeit vergleicht Gas-Feststoff-Simulationen von Standard- und Wirbelkammerbögen und untersucht die Schutzwirkung von Partikelkollisionen.",
       "zh": "硕士论文比较普通弯管和涡流腔弯管的气固流动模拟，研究颗粒碰撞的保护作用。",
       "ja": "修士論文では従来型エルボと渦室付きエルボの気固流れを比較し、粒子間衝突の保護効果を検討します。"
-    }
+    },
+    "image": "images/publications/pub-30.webp",
+    "imageWidth": 1000,
+    "imageHeight": 849
   },
   {
     "year": 2015,
@@ -958,6 +1045,9 @@ const LASCI_PUBLICATIONS = [
       "de": "Untersucht turbulente Strukturen in einem zeitlich veränderlichen Drallstrahl.",
       "zh": "研究随时间演化的旋转射流中的湍流结构。",
       "ja": "時間発展する旋回ジェットの乱流構造を調べます。"
-    }
+    },
+    "image": "images/publications/pub-31.webp",
+    "imageWidth": 1000,
+    "imageHeight": 554
   }
 ];
