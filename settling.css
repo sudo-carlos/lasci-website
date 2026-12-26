@@ -1,0 +1,54 @@
+/* Second LaSCI experiment — an instrument with a shared laboratory visual language. */
+.settle-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px}
+.settle-control{min-width:0}
+.settle-control label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:680;color:#254d47;font-size:14px}
+.settle-control select,.settle-select{min-height:43px;width:100%;background:#f5f9f6;border:1px solid #bcd2c9;border-radius:7px;color:#244f49;padding:8px 10px;font:600 14px var(--sans)}
+.settle-control .lab-slider-row{margin-top:5px;gap:10px}
+.settle-control .lab-number{min-width:125px}
+.settle-control .lab-number input{width:90px}
+.settle-control .lab-number span{font-size:11px}
+.settle-presets{display:flex;gap:8px;flex-wrap:wrap;padding:0 0 15px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.settle-presets button,.settle-playback button{border:1px solid #b9d2c8;border-radius:7px;padding:9px 11px;background:#f4f9f6;color:#255950;font-weight:650;font-size:13px}
+.settle-presets button:hover,.settle-playback button:hover{background:#e3f1e9}
+.settle-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}
+.settle-metrics .lab-metric{border-radius:10px;min-height:86px}
+.settle-metrics .lab-metric strong{font:700 clamp(19px,2.3vw,27px)/1.3 var(--sans);margin:5px 0;color:#194c48;overflow-wrap:anywhere}
+.settle-output{display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);gap:18px;align-items:start}
+.settle-output .lab-panel{height:100%}
+.settle-chart{width:100%;height:auto;aspect-ratio:1.56;display:block;background:#fbfdfa;border-radius:8px;border:1px solid #dce6e1}
+.settle-visual{width:100%;height:auto;aspect-ratio:1.28;display:block;border-radius:8px;background:#103941}
+.settle-playback{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.settle-playback input{flex:1;min-width:100px;accent-color:#165d5b}
+.settle-readout{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:13px}
+.settle-readout div{border-radius:7px;background:#f0f6f3;padding:8px 10px;min-width:0}
+.settle-readout small{color:#536e65;display:block;font-weight:650;font-size:11px}
+.settle-readout strong{font-size:15px;color:#1a504b;overflow-wrap:anywhere}
+.settle-legend{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0;color:#476b62;font-size:12px}
+.settle-legend span{display:flex;align-items:center;gap:5px}.settle-legend i{display:inline-block;width:18px;height:3px;border-radius:3px}
+.settle-compare{margin-top:20px;padding:22px;border:1px solid #d3e2d9;border-radius:12px;background:white}
+.settle-compare h3{font:600 27px/1.18 var(--serif);color:#1b4541;margin:0 0 12px}
+.settle-table-wrap{overflow:auto}
+.settle-table{border-collapse:collapse;width:100%;text-align:left;font-size:14px;white-space:nowrap}
+.settle-table th,.settle-table td{padding:11px 9px;border-bottom:1px solid #deebe3;text-align:center}
+.settle-table th:first-child,.settle-table td:first-child{text-align:left}
+.settle-table thead{background:#edf5f0;color:#28564e}
+.settle-table tr.selected{background:#edf6f1}
+.settle-table .invalid{color:#97682f;font-size:12px}
+.settle-chart-block{margin-top:19px}
+.settle-chart-block .settle-chart{max-height:440px;aspect-ratio:2.2}
+.settle-banner{padding:10px 13px;margin:12px 0;color:#76521f;background:#fbf4e2;border:1px solid #e6d4ab;border-radius:7px;font-size:13px}
+.settle-banner[hidden]{display:none}
+.settle-challenge{background:#f0f6f2;border:1px solid #d4e4da;border-radius:10px;padding:14px 16px;margin:18px 0 0;color:#32594f;font-size:14px;line-height:1.6}
+.settle-challenge strong{color:#214d44}
+.settle-method math{font-size:1.13rem}
+@media(max-width:950px){.settle-output{grid-template-columns:1fr}.settle-visual{aspect-ratio:1.55}.settle-output .lab-panel{height:auto}.settle-metrics{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.settle-controls{grid-template-columns:1fr;gap:14px}.settle-output{gap:12px}.settle-compare{padding:13px}.settle-metrics{gap:8px}.settle-chart,.settle-visual{aspect-ratio:1.12}.settle-chart-block .settle-chart{aspect-ratio:1.25}.settle-metrics .lab-metric{padding:10px}.settle-readout strong{font-size:14px}.settle-table th,.settle-table td{padding:9px 6px}.settle-control .lab-number{min-width:116px}}
+.settle-force{margin-top:16px;border:1px solid #dce8df;border-radius:9px;padding:13px;color:#375e55;background:#fbfdfa}
+.settle-force h4{font-size:14px;font-weight:720;margin:0 0 10px;color:#28534d}
+.settle-force-row{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin:6px 0 4px;align-items:center}
+.settle-force-row strong{font-size:13px;color:#28554f;font-variant-numeric:tabular-nums}
+.settle-force-track{height:8px;background:#e6efeb;border-radius:7px;overflow:hidden}
+.settle-force-track i{width:0;height:100%;display:block;border-radius:7px}
+#forceDown{background:#c78f4c}#forceUp{background:#5298a5}
+.settle-force-net{border-top:1px solid #dce8df;margin-top:12px;padding-top:9px}
+.settle-force[hidden]{display:none}
