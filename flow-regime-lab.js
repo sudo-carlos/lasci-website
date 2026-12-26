@@ -114,9 +114,21 @@ function renderMap(){
  for(const v of [.01,.1,1,10,100])c.fillText(fmt(v),xp(v),top+ph+7);
  c.textAlign='right';c.textBaseline='middle';
  for(const v of [.01,.1,1,10,20])c.fillText(fmt(v),left-6,yp(v));
- c.font='650 '+(compact?10:12)+'px system-ui,sans-serif';c.textAlign='center';c.textBaseline='alphabetic';
- c.fillText(localized('J_G · Ar (m/s)','J_G · Air (m/s)'),left+pw/2,h-10);
- c.save();c.translate(compact?11:14,top+ph/2);c.rotate(-Math.PI/2);c.fillText(localized('J_L · Água (m/s)','J_L · Water (m/s)'),0,0);c.restore();
+ // Canvas cannot render HTML subscripts: measure and draw each part at its own baseline.
+ const axisSize=compact?10:12,axisFont='650 '+axisSize+'px system-ui,sans-serif',
+ subFont='650 '+Math.round(axisSize*.72)+'px system-ui,sans-serif';
+ function axisLabel(sub,suffix,x,y){
+  c.save();c.translate(x,y);c.textAlign='left';c.textBaseline='alphabetic';
+  c.font=axisFont;const jWidth=c.measureText('J').width,suffixWidth=c.measureText(suffix).width;
+  c.font=subFont;const subWidth=c.measureText(sub).width;
+  let start=-(jWidth+subWidth+suffixWidth)/2;
+  c.font=axisFont;c.fillText('J',start,0);
+  c.font=subFont;c.fillText(sub,start+jWidth,axisSize*.27);
+  c.font=axisFont;c.fillText(suffix,start+jWidth+subWidth,0);c.restore();
+ }
+ axisLabel('G',localized(' · Ar (m/s)',' · Air (m/s)'),left+pw/2,h-10);
+ c.save();c.translate(compact?11:14,top+ph/2);c.rotate(-Math.PI/2);
+ axisLabel('L',localized(' · Água (m/s)',' · Water (m/s)'),0,0);c.restore();
 }
 const rr=(ctx,x,y,w,h,r)=>{r=Math.min(r,w/2,h/2);ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath()};
 const frac=x=>x-Math.floor(x);
