@@ -16,7 +16,7 @@
 .lab-experiment-hero>.shell{padding-bottom:42px}
 .lab-experiment-hero .lab-crumb{margin-bottom:25px}
 .lab-experiments{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
-.lab-experiment-card{display:grid;grid-template-columns:38% 62%;max-width:920px;border:1px solid #d8e5df;border-radius:14px;background:#fff;overflow:hidden;box-shadow:0 10px 32px #183e3c0d}
+.lab-experiment-card{display:grid;grid-template-columns:minmax(0,38fr) minmax(0,62fr);width:100%;min-width:0;border:1px solid #d8e5df;border-radius:14px;background:#fff;overflow:hidden;box-shadow:0 10px 32px #183e3c0d}
 .lab-card-art{display:flex;align-items:center;justify-content:center;padding:28px;background:#eaf2ee}
 .lab-card-art svg{width:100%;height:auto;max-width:310px}
 .lab-card-main{padding:28px;display:flex;align-items:flex-start;flex-direction:column;gap:14px}

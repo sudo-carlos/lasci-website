@@ -1,0 +1,21 @@
+LaSCI — Créditos das imagens / Image credits
+===========================================
+
+Scientific Machine Learning
+C. A. R. Duarte et al. (2026), Results in Engineering.
+Physics-informed neural networks for 3D transient thermal simulation of MIG welding.
+Original publication: https://doi.org/10.1016/j.rineng.2026.109549
+Images: pinn-temperature.webp; pinn-architecture.webp.
+License: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Technical modifications: web resolution optimization (no alteration of scientific content).
+Alterações técnicas: otimização da resolução para a web, sem alterar o conteúdo científico.
+
+Energy / Energia
+Zhao et al. (2026), Sustainable Energy Technologies and Assessments, Fig. 2(a).
+Original publication: https://doi.org/10.1016/j.seta.2026.105293
+Image: francis-hydraulic-passage.webp (hydraulic passage of a Francis turbine).
+License: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Technical modifications: conversion of file format for the web.
+Alterações técnicas: conversão do formato de arquivo para a web.
