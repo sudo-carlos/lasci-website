@@ -141,3 +141,6 @@ html[data-i18n-pending] body{visibility:hidden}
 
 @media(min-width:1351px){.topbar.shell{max-width:1480px}.topbar nav{gap:clamp(9px,.82vw,15px)}.topbar nav a{font-size:clamp(12px,.94vw,13px)}}
 .topbar nav .nav-game{color:#17605a;font-weight:750}
+/* Crawlable, usable language navigation when JavaScript is disabled. */
+.seo-language-links{display:flex;flex-wrap:wrap;gap:10px;max-width:1232px;margin:0 auto;padding:12px 24px;background:#edf4ef;color:#174c46;font-size:14px}
+.seo-language-links a{text-decoration:underline;text-underline-offset:3px}

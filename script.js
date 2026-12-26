@@ -78,7 +78,21 @@ async function setLang(l,explicit=false){
  // Update the meta description with an existing translated lead when available.
  const lead=document.querySelector('main .lab-lead[data-pt],main .hero-copy p[data-pt],main .i-hero p[data-pt],main .r-hero p[data-pt],main .pub-hero-copy p[data-pt]');
  const desc=document.querySelector('meta[name="description"]');if(lead&&desc)desc.content=lead.textContent;
- if(explicit&&!result.failed){try{const url=new URL(location.href);url.searchParams.set('lang',lang);history.replaceState(null,'',url)}catch{}}
+ const localizedPage=document.documentElement.dataset.localePage;
+ if(localizedPage){try{
+  const route=lang+'/'+(localizedPage==='index.html'?'':localizedPage);
+  const url=new URL(route,document.baseURI),currentURL=new URL(location.href);url.search=currentURL.search;url.searchParams.delete('lang');url.hash=currentURL.hash;
+  if(explicit&&!result.failed){history.replaceState(null,'',url);document.documentElement.dataset.siteLocale=lang;}
+  for(const a of document.querySelectorAll('a[data-local-route]')){
+   const raw=a.dataset.localRoute;if(raw.startsWith('#')){a.href=location.pathname+location.search+raw;continue;}
+   const next=new URL(raw,document.baseURI);const filename=next.pathname.split('/').at(-1)||'index.html';a.href=new URL(lang+'/'+(filename==='index.html'?'':filename)+next.search+next.hash,document.baseURI).href;
+  }
+  const alternate=document.querySelector('link[rel="alternate"][data-lang="'+lang+'"]');if(alternate){const canonical=document.querySelector('link[rel="canonical"]');if(canonical)canonical.href=alternate.href;const og=document.querySelector('meta[property="og:url"]');if(og)og.content=alternate.href;}
+ }catch{}}
+ else if(explicit&&!result.failed){try{const url=new URL(location.href);url.searchParams.set('lang',lang);history.replaceState(null,'',url)}catch{}}
+ for(const [key,value] of [['og:title',document.title],['og:description',desc?.content||'']]){const m=document.querySelector('meta[property="'+key+'"]');if(m)m.content=value}
+ const ogLocale=document.querySelector('meta[property="og:locale"]');if(ogLocale)ogLocale.content={pt:'pt_BR',en:'en_US',fr:'fr_FR',es:'es_ES',de:'de_DE',zh:'zh_CN',ja:'ja_JP'}[lang];
+ for(const [key,value] of [['twitter:title',document.title],['twitter:description',desc?.content||'']]){const m=document.querySelector('meta[name="'+key+'"]');if(m)m.content=value}
  window.dispatchEvent(new CustomEvent('lasci-language',{detail:lang}));
  trigger.removeAttribute('aria-busy');live.textContent=result.failed?tr('Não foi possível carregar o idioma. O inglês será exibido.','Could not load the language. English will be shown.'):'';
  document.documentElement.removeAttribute('data-i18n-pending');document.documentElement.dataset.lasciReady='true';requestAnimationFrame(updateRegions);
