@@ -137,7 +137,7 @@ def meta(source,lang,page,title,description,private):
  return source
 
 def generate(root,out,private):
- pages={p.name for p in root.glob('*.html') if p.name not in REDIRECTS}
+ pages={p.name for p in root.glob('*.html') if p.name not in REDIRECTS and not re.fullmatch(r'google[0-9a-f]+\.html',p.name,re.I)}
  dicts={l:json.loads((root/'locales'/f'{l}.json').read_text()) for l in LANGS if l not in ('pt','en')}
  out.mkdir(parents=True,exist_ok=True);missing=[]
  for page in sorted(pages):

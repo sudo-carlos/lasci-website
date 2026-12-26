@@ -129,7 +129,7 @@ html[data-i18n-pending] body{visibility:hidden}
 @media(max-width:500px){.lang-switcher .lang-trigger{gap:4px;font-size:12px;padding:6px}.lang-trigger .lang-flag{width:22px;height:15px}.lang-caret{width:6px;height:6px;margin-right:0}.lang-options{right:-44px;max-width:calc(100vw - 20px)}}
 @media(max-width:350px){.lang-switcher .lang-trigger{min-width:57px;gap:3px;padding:5px}.lang-trigger .lang-flag{width:21px;height:14px}.lang-options{right:-43px}}
 /* Longer multilingual labels should not compete with the selector around laptop widths. */
-@media(min-width:1121px) and (max-width:1350px){.topbar{height:76px}.topbar .brand{flex:1 1 auto;max-width:none}.topbar .menu{display:flex;width:40px;height:40px}.topbar nav{display:none;position:absolute;top:100%;left:0;right:0;z-index:20;background:#fff;padding:12px 24px 20px;border-bottom:1px solid var(--line);box-shadow:0 10px 20px #102f3418;max-height:72dvh;overflow-y:auto}.topbar nav.open{display:flex;flex-direction:column;align-items:stretch;gap:0}.topbar nav a{padding:12px 0;font-size:16px;border-bottom:1px solid var(--line);min-height:44px;white-space:normal}}
+@media(min-width:1121px) and (max-width:1490px){.topbar{height:76px}.topbar .brand{flex:1 1 auto;max-width:none}.topbar .menu{display:flex;width:40px;height:40px}.topbar nav{display:none;position:absolute;top:100%;left:0;right:0;z-index:20;background:#fff;padding:12px 24px 20px;border-bottom:1px solid var(--line);box-shadow:0 10px 20px #102f3418;max-height:72dvh;overflow-y:auto}.topbar nav.open{display:flex;flex-direction:column;align-items:stretch;gap:0}.topbar nav a{padding:12px 0;font-size:16px;border-bottom:1px solid var(--line);min-height:44px;white-space:normal}}
 :lang(de) :is(h1,h2,h3,p,button){hyphens:auto;overflow-wrap:break-word}
 /* Natural wrapping for longer translated labels, including German compounds. */
 .pillars{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -139,8 +139,10 @@ html[data-i18n-pending] body{visibility:hidden}
 @media(max-width:820px){.pillars{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .lab-workspace .pipe-shapes button span{min-width:0;max-width:100%;overflow-wrap:anywhere;hyphens:auto;text-align:center}
 
-@media(min-width:1351px){.topbar.shell{max-width:1480px}.topbar nav{gap:clamp(9px,.82vw,15px)}.topbar nav a{font-size:clamp(12px,.94vw,13px)}}
+@media(min-width:1491px){.topbar.shell{max-width:1480px}.topbar nav{gap:clamp(9px,.82vw,15px)}.topbar nav a{font-size:clamp(12px,.94vw,13px)}}
 .topbar nav .nav-game{color:#17605a;font-weight:750}
 /* Crawlable, usable language navigation when JavaScript is disabled. */
 .seo-language-links{display:flex;flex-wrap:wrap;gap:10px;max-width:1232px;margin:0 auto;padding:12px 24px;background:#edf4ef;color:#174c46;font-size:14px}
 .seo-language-links a{text-decoration:underline;text-underline-offset:3px}
+
+.project-callout{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-top:12px;margin-bottom:48px;padding-top:25px;padding-bottom:25px;background:#edf4ef;border:1px solid #d9e5dc;border-radius:12px}.project-callout h2{font-size:clamp(24px,3vw,36px);margin:6px 0}.project-callout p{max-width:780px;color:#45645e;line-height:1.6}.project-callout a{flex:none;max-width:100%;white-space:normal;text-align:center}@media(max-width:750px){.project-callout{display:grid;margin:0 18px 34px;padding:24px}.project-callout a{justify-self:start}}
