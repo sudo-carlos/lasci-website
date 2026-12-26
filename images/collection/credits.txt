@@ -19,3 +19,218 @@ License: Creative Commons Attribution 4.0 International
 https://creativecommons.org/licenses/by/4.0/
 Technical modifications: conversion of file format for the web.
 Alterações técnicas: conversão do formato de arquivo para a web.
+
+Publicações / Publications
+==========================
+Scientific figures and illustrations from the cited research. Resized and converted for the web; the scientific data and color scales have not been altered. Figures are credited to their original authors; all applicable publisher and third-party rights remain reserved unless an open license is indicated.
+
+
+images/publications/pub-32.webp
+Liu, Jiali; Ye, Jiaxi; Hong, Shunjun; Hu, Xiaozhou; Si, Qiaorui; Duarte, Carlos Antonio Ribeiro (2026). Constrained CFD-RSM optimization for centrifugal pump head enhancement with minimal efficiency loss.
+Original publication: https://doi.org/10.1016/j.icheatmasstransfer.2026.113066
+Original figure: Figure 11 — Two comparative computed centrifugal-pump pressure fields with original pressure scale..
+License: Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+
+images/collection/pinn-temperature.webp
+Duarte, Carlos Antonio Ribeiro; De Resende, André Alves; De Souza, Francisco José; Andrade, João Rodrigo; Paes, Luiz Eduardo dos Santos; Da Silva, Leonardo Rosa Ribeiro; Dias, João Marcos Souza; Teloli, Rafael de Oliveira; Jacob, Bruno (2026). Physics-informed neural networks for 3D transient thermal simulation of MIG welding.
+Original publication: https://doi.org/10.1016/j.rineng.2026.109549
+Original scientific visualization or publication figure from the author archive.
+
+images/collection/francis-hydraulic-passage.webp
+Zhao, Jinxin; Hong, Shunjun; Wang, Jianpeng; Man, Haizhong; Hu, Xiaozhou; Li, Zhixin; Duarte, Carlos Antonio Ribeiro (2026). Physics-guided diagnostic framework for hydro-abrasive erosion and efficiency degradation in Francis turbines.
+Original publication: https://doi.org/10.1016/j.seta.2026.105293
+Original scientific visualization or publication figure from the author archive.
+
+images/publications/pub-3.webp
+Yang, Zihai; Hong, Shunjun; Liu, Yanfu; Hu, Xiaozhou; Duarte, Carlos Antonio Ribeiro (2026). Particle size and concentration as primary controls on sediment deposition under meandering flow.
+Original publication: https://doi.org/10.1063/5.0345070
+Original figure: Figure 8 — Simulated sediment volume fraction along the meandering reach for three particle sizes with cross-sectional contours.
+Rights: author-created figure, reused with author authorization and original-source acknowledgment; no open license claimed. Applicable publication agreements and rights remain reserved.
+Publisher rights policy: https://publishing.aip.org/wp-content/uploads/2022/03/AIPP-Author-License.pdf
+
+images/publications/pub-4.webp
+Duarte, Carlos Antonio Ribeiro; Andrade, João Rodrigo; Silva, Leonardo Rosa Ribeiro da; Moura, Regina Paula Garcia; Magalhães, Luciano da Rocha; De Moraes, Juliano Oséas; Tallone, Juan Pablo; Gandini, Leandro Gomide; Martins, André Leibsohn; De Souza, Francisco José (2026). Reduced order model for inorganic scaling in pipelines.
+Original publication: https://doi.org/10.1016/j.powtec.2026.122516
+Original figure: Figure 8(c), page 13 — Computed wall shear stress field for the high-shear inflow control device case, with original legend..
+License: Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+
+images/publications/pub-5.webp
+Dos Santos Paes, Luiz Eduardo; Andrade, João Rodrigo; Duarte, Carlos Antônio Ribeiro; De Resende, André Alves; De Oliveira Teloli, Rafael; Dias, João Marcos Souza; Diaz, Julian Arnaldo Avila; Junior, Moisés Luiz Lagares; Da Silva, Leonardo Rosa Ribeiro; Da Cunha, Tiago Vieira; Magalhães, Elisan dos Santos; Filho, Ivan Francisco Vieira; Truppel, Gustavo Henrique; Pereira, Milton (2026). Machine Learning for Bead Geometry Prediction in 5083-H112 Aluminum Laser Welding Considering a Challenging Dataset.
+Original publication: https://doi.org/10.1016/j.jmrt.2026.02.084
+Original figure: Figure 9 — KNN prediction maps for weld bead width and penetration depth.
+License: Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+
+images/publications/pub-6.webp
+Dos Santos Paes, Luiz Eduardo; Dias, João Marcos Souza; Andrade, João Rodrigo; Filho, Edmundo Benedetti; Ferraresi, Henrique Nardon; Ribeiro da Silva, Leonardo Rosa; Xavier de Jesus Silva, Carolina; Borges, Valério Luiz; Riffel, Kaue Correa; Hereñú, Silvina; Francia, Pablo; Magalhães, Elisan dos Santos; Lagares Junior, Moisés Luiz; Ribeiro Duarte, Carlos Antonio; Vieira da Cunha, Tiago; Saad, Núbia dos Santos; Vilarinho, Louriel Oliveira (2025). Comprehensive experimental and numerical characterization of microstructural and mechanical anisotropy in wire arc additive manufactured carbon steel.
+Original publication: https://doi.org/10.1016/j.jmrt.2025.04.318
+Original figure: Figure 12 — EBSD inverse pole figure maps of different weld regions at 200× magnification.
+License: Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+
+images/publications/pub-7.webp
+De Resende, André Alves; Duarte, Carlos Antonio Ribeiro (2025). The role of sustainability in the welding process: Context, technologies and challenges.
+Original publication: https://doi.org/10.1007/s10668-025-06976-w
+Original figure: Figure 5 — Author-constructed flowchart describing the sequence of the welding sustainability review.
+Rights: author-created figure, reused with author authorization and original-source acknowledgment; no open license claimed. Applicable publication agreements and rights remain reserved.
+Publisher rights policy: https://media.springernature.com/full/springer-cms/rest/v1/content/20355714/data/v1
+
+images/publications/pub-8.webp
+Diego Nei Venturi; Duarte, C. A. R.; De Souza, Francisco José (2025). Modeling Gas–Solid Flows in Circulating Fluidized Bed Risers Using Computational Fluid Dynamics.
+Original publication: https://doi.org/10.1007/s40571-024-00875-z
+Original figure: Figure 11 — Particle volume fraction color maps in the center plane of the riser for four inlet velocities.
+Rights: author-created figure, reused with author authorization and original-source acknowledgment; no open license claimed. Applicable publication agreements and rights remain reserved.
+Publisher rights policy: https://media.springernature.com/full/springer-cms/rest/v1/content/20355714/data/v1
+
+images/publications/pub-9.webp
+Andrade, J. R.; Lima, B. S.; Duarte, C. A. R.; Sommerfeld, Martin; Souza, F. J. (2024). Assessing parameters in liquid film formation.
+Original publication: https://doi.org/10.1007/s40430-023-04561-8
+Original figure: Figure 6 — Droplet volumetric concentration and velocity fields in Case 1 compared for optimized k–ε and SST closures.
+Rights: author-created figure, reused with author authorization and original-source acknowledgment; no open license claimed. Applicable publication agreements and rights remain reserved.
+Publisher rights policy: https://media.springernature.com/full/springer-cms/rest/v1/content/20355714/data/v1
+
+images/publications/pub-10.webp
+Willden, R. H. J.; Chen, X.; Tucker Harvey, S. W.; Edwards, H.; Vogel, C. R.; Bhavsar, K.; Allsop, T.; Gilbert, J.; Mullings, H.; Ghobrial, M.; Ouro, P.; Apsley, D.; Stallard, T.; Benson, I.; Young, A.; Schmitt, P.; Zilic de Arcos, F.; Dufour, M.-A.; Choma Bex, C.; Pinon, G.; Evans, A. I.; Togneri, M.; Masters, I.; Da Silva Ignacio, L. H.; Duarte, C. A. R.; Souza, F. J.; Gambuzza, S.; Liu, Y.; Viola, I. M.; Rentschler, M.; Gomes, T.; Vaz, G.; Azcueta, R.; Ward, H.; Salvatore, F.; Sarichloo, Z.; Calcagni, D.; Tran, T. T.; Ross, H.; Oliveira, M.; Puraca, R.; Carmo, B. S. (2023). Tidal turbine benchmarking project: Stage I - Steady flow blind predictions.
+Original publication: https://doi.org/10.36688/ewtec-2023-574
+Original figure: Figure 3: thrust and power coefficients across low and elevated turbulence conditions; consortium blind predictions and experiments.
+Rights: author-created figure, reused with author authorization and original-source acknowledgment; no open license claimed. Applicable publication agreements and rights remain reserved.
+
+images/publications/pub-20.webp
+Ignacio, Luís Henrique da Silva; Duarte, C. A. R.; Souza, F. J. (2023). Simulation of Laminar-To-Turbulent Transitional Flow Over Airfoils.
+Original publication: https://doi.org/10.1007/978-3-031-25990-6_10
+Original figure: Figure 4: Two-dimensional mesh for NACA 63-618, including schematic, domain overview and detail around airfoil. From the 2020 EPTT conference precursor, not the 2023 Springer chapter.
+Rights: author-created figure, reused with author authorization and original-source acknowledgment; no open license claimed. Applicable publication agreements and rights remain reserved.
+Figure source: Ignacio, Duarte and Souza (2020), EPTT conference paper of the same title, Figure 4; precursor to the 2023 Springer chapter. https://www.sistema.abcm.org.br/articleFiles/download/33765
+
+images/publications/pub-11.webp
+Martins, D. M.; Andrade, J. R.; Duarte, C. A. R.; Salvo, R. V.; Souza, F. J. (2022). A Large Eddy Simulation Study of Cyclones: The Effects of Interparticle Collisions on Erosion Prediction.
+Original publication: https://doi.org/10.21926/jept.2202017
+Original figure: Figure 10 — Penetration ratio contours for one-way, two-way and four-way coupling in a cyclone..
+License: Creative Commons Attribution 4.0 International (as stated in the article).
+https://creativecommons.org/licenses/by/4.0/
+
+images/publications/pub-12.webp
+Messa, Gianandrea Vittorio; Yang, Qi; Adedeji, Oluwaseun Ezekiel; Chára, Zdeněk; Duarte, Carlos Antonio Ribeiro; Matoušek, Václav; Rasteiro, Maria Graça; Sanders, R. Sean; Silva, Rui C.; de Souza, Francisco José (2021). Computational Fluid Dynamics Modelling of Liquid–Solid Slurry Flows in Pipelines: State-of-the-Art and Future Perspectives.
+Original publication: https://doi.org/10.3390/pr9091566
+Original figure: Figure 15 — Classification of reviewed slurry-flow CFD papers by software and modelling approach..
+License: Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+
+images/collection/impinging-jet.jpg
+Duarte, Carlos Antonio Ribeiro; De Souza, Francisco José (2021). Dynamic mesh approaches for eroded shape predictions.
+Original publication: https://doi.org/10.1016/j.wear.2020.203438
+Original scientific visualization or publication figure from the author archive.
+
+images/publications/pub-14.webp
+Duarte, Lucas Eduardo Ribeiro; Hernandes, André Carmona; Duarte, Carlos Antonio Ribeiro; Barêa, Luís Alberto Mijam (2021). Sensitivity improvement in Si3N4 tapered waveguides for compact refractive index sensors.
+Original publication: https://doi.org/10.1016/j.optcom.2021.127265
+Original figure: Figure 1 — Perspective and top views of the Si₃N₄ tapered waveguide sensor..
+Rights: author-created figure, reused with author authorization and original-source acknowledgment; no open license claimed. Applicable publication agreements and rights remain reserved.
+Publisher rights policy: https://www.elsevier.com/about/policies-and-standards/copyright
+
+images/publications/pub-15.webp
+Duarte, Carlos Antonio Ribeiro; De Souza, Francisco José; Venturi, Diego Nei; Sommerfeld, Martin (2020). A numerical assessment of two geometries for reducing elbow erosion.
+Original publication: https://doi.org/10.1016/j.partic.2019.01.004
+Original figure: Figure 11(b) — Particle trajectories inside a vortex-chamber elbow, with velocity magnitude..
+Rights: author-created figure, reused with author authorization and original-source acknowledgment; no open license claimed. Applicable publication agreements and rights remain reserved.
+Publisher rights policy: https://www.elsevier.com/about/policies-and-standards/copyright
+
+images/publications/pub-16.webp
+Adedeji, Oluwaseun E.; Duarte, Carlos Antonio Ribeiro (2020). Prediction of thickness loss in a standard 90° elbow using erosion-coupled dynamic mesh.
+Original publication: https://doi.org/10.1016/j.wear.2020.203400
+Original figure: Graphical abstract — Wall shear stress and mesh deformation in the initial versus eroded 90° elbow..
+Rights: author-created figure, reused with author authorization and original-source acknowledgment; no open license claimed. Applicable publication agreements and rights remain reserved.
+Publisher rights policy: https://www.elsevier.com/about/policies-and-standards/copyright
+
+images/publications/pub-17.webp
+Ribeiro Duarte, Carlos Antonio; Ribeiro Duarte, Lucas Eduardo; De Lima, Bruno Silva; De Souza, Francisco José (2020). Performance of an optimized k-ε turbulence model for flows around bluff bodies.
+Original publication: https://doi.org/10.1016/j.mechrescom.2020.103518
+Original figure: Figure 1 — Computational-domain boundary conditions for flow past a triangular bluff body..
+Rights: author-created figure, reused with author authorization and original-source acknowledgment; no open license claimed. Applicable publication agreements and rights remain reserved.
+Publisher rights policy: https://www.elsevier.com/about/policies-and-standards/copyright
+
+images/publications/pub-18.webp
+Ignacio, Luís Henrique da Silva; Malheiros, F. C.; Figueiredo, A. A. A.; Duarte, Carlos Antonio Ribeiro; Fernandes, H. (2020). Heat flux estimation using simplified models by means of deviation time.
+Original publication: https://doi.org/10.1016/j.icheatmasstransfer.2020.104592
+Original figure: Fig. 11 — Experimental apparatus.
+Rights: author-created figure, reused with author authorization and original-source acknowledgment; no open license claimed. Applicable publication agreements and rights remain reserved.
+Publisher rights policy: https://www.elsevier.com/about/policies-and-standards/copyright
+
+images/publications/pub-19.webp
+Jacob, Bruno; Ribeiro Duarte, Lucas Eduardo; Andrade, João Rodrigo; Ribeiro Duarte, Carlos Antonio (2020). Effects of random disturbances on the stability of a temporally evolving incompressible plane wake.
+Original publication: https://doi.org/10.1016/j.mechrescom.2020.103475
+Original figure: Fig. 2(c) — Q isosurfaces and vorticity slice at t = 195 s.
+Rights: author-created figure, reused with author authorization and original-source acknowledgment; no open license claimed. Applicable publication agreements and rights remain reserved.
+Publisher rights policy: https://www.elsevier.com/about/policies-and-standards/copyright
+
+images/publications/pub-21.webp
+Ignacio, Luís Henrique da Silva; Santos, Pedro Eduardo de Almeida; Duarte, Carlos Antonio Ribeiro (2019). An experimental assessment of Eucalyptus urosemente energy potential for biomass production in Brazil.
+Original publication: https://doi.org/10.1016/j.rser.2018.12.053
+Original figure: Fig. 6 — Torrefaction test of a fine wood chip sample at 18, 25 and 58 min.
+Rights: author-created figure, reused with author authorization and original-source acknowledgment; no open license claimed. Applicable publication agreements and rights remain reserved.
+Publisher rights policy: https://www.elsevier.com/about/policies-and-standards/copyright
+
+images/publications/pub-22.webp
+Hector Fontes, Douglas; Ribeiro Duarte, Carlos Antonio; De Souza, Francisco José (2018). Numerical simulation of a water droplet splash: Effects of density interpolation schemes.
+Original publication: https://doi.org/10.1016/j.mechrescom.2018.04.003
+Original figure: Fig. 8(b) — Case II splash topology at τ = 41.0, CDS scheme.
+Rights: author-created figure, reused with author authorization and original-source acknowledgment; no open license claimed. Applicable publication agreements and rights remain reserved.
+Publisher rights policy: https://www.elsevier.com/about/policies-and-standards/copyright
+
+images/collection/elbow-collisions.jpg
+Duarte, Carlos Antonio Ribeiro; De Souza, Francisco José; Salvo, Ricardo de Vasconcelos; Dos Santos, Vinicius Fagundes (2017). The role of inter-particle collisions on elbow erosion.
+Original publication: https://doi.org/10.1016/j.ijmultiphaseflow.2016.10.001
+Original scientific visualization or publication figure from the author archive.
+
+images/collection/pipe-design.jpg
+Duarte, Carlos Antonio Ribeiro; De Souza, Francisco José (2017). Innovative pipe wall design to mitigate elbow erosion: A CFD analysis.
+Original publication: https://doi.org/10.1016/j.wear.2017.03.015
+Original scientific visualization or publication figure from the author archive.
+
+images/publications/pub-25.webp
+Duarte, Carlos Antonio Ribeiro (2017). Simulation of a new pipe design for erosion reduction in curves.
+Original publication: https://repositorio.ufu.br/handle/123456789/18329
+Original figure: Figure 73: influence of pipe wall type on particle concentration; untwisted, 4-spiral, and 8-spiral pipe.
+Rights: author-created figure, reused with author authorization and original-source acknowledgment; no open license claimed. Applicable publication agreements and rights remain reserved.
+Figure source: Carlos Antonio Ribeiro Duarte, doctoral thesis, Universidade Federal de Uberlândia (2017), Figure 73.
+
+images/publications/pub-26.webp
+Dos Santos, Vinicius Fagundes; De Souza, Francisco José; Duarte, Carlos Antonio Ribeiro (2016). Reducing bend erosion with a twisted tape insert.
+Original publication: https://doi.org/10.1016/j.powtec.2016.07.020
+Original figure: Fig. 13(b) — Velocity magnitude along the bend at cut planes for the twisted tape 1D position.
+Rights: author-created figure, reused with author authorization and original-source acknowledgment; no open license claimed. Applicable publication agreements and rights remain reserved.
+Publisher rights policy: https://www.elsevier.com/about/policies-and-standards/copyright
+
+images/publications/pub-27.webp
+Duarte, C. A. R.; Souza, F. J.; Santos, V. F. (2016). Effects of surface roughness and interparticle collisions on elbow erosion.
+Original publication: https://scholar.google.com/citations?view_op=view_citation&hl=pt-BR&user=5gTjVbgAAAAJ&citation_for_view=5gTjVbgAAAAJ:Tyk-4Ss8FVUC
+Original figure: Figure 4: erosion depth contours at mass loading 3.846%, varying surface roughness.
+Rights: author-created figure, reused with author authorization and original-source acknowledgment; no open license claimed. Applicable publication agreements and rights remain reserved.
+
+images/collection/vortex-chamber.jpg
+Duarte, Carlos Antonio Ribeiro; De Souza, Francisco José; Dos Santos, Vinicius Fagundes (2016). Mitigating elbow erosion with a vortex chamber.
+Original publication: https://doi.org/10.1016/j.powtec.2015.10.032
+Original scientific visualization or publication figure from the author archive.
+
+images/publications/pub-28.webp
+Duarte, Carlos Antonio Ribeiro; De Souza, Francisco José; Santos, Vinicius Fagundes dos (2015). Numerical investigation of mass loading effects on elbow erosion.
+Original publication: https://doi.org/10.1016/j.powtec.2015.06.021
+Original figure: Fig. 12(d) — Four-way-coupling erosion contours, mass loading ϕ = 1.0.
+Rights: author-created figure, reused with author authorization and original-source acknowledgment; no open license claimed. Applicable publication agreements and rights remain reserved.
+Publisher rights policy: https://www.elsevier.com/about/policies-and-standards/copyright
+
+images/publications/pub-30.webp
+Duarte, Carlos Antonio Ribeiro (2015). Numerical investigation of the erosion reduction in elbows promoted by a vortex chamber.
+Original publication: https://doi.org/10.14393/ufu.di.2015.216
+Original figure: Figure 26: velocity field streamlines inside the vortex-chamber elbow.
+Rights: author-created figure, reused with author authorization and original-source acknowledgment; no open license claimed. Applicable publication agreements and rights remain reserved.
+Figure source: author thesis, Universidade Federal de Uberlândia, Figure 26. https://repositorio.ufu.br/bitstreams/6a0d7843-3ba9-4e9c-87c5-d7a496e10a78/download
+
+images/publications/pub-31.webp
+Ana Marta de Souza; Francisco José de Souza; Aristeu da Silveira Neto; Duarte, C. A. R. (2015). Turbulent structures in a temporally evolving swirling jet.
+Original publication: https://www.dl.begellhouse.com/references/1bb331655c289a0a,55c1d3cc5663150e,75cca0124348c4ea.html
+Original figure: Figure 5: temporal evolution of the swirling jet, Q criterion isosurface level 0.01 s⁻².
+Rights: author-created figure, reused with author authorization and original-source acknowledgment; no open license claimed. Applicable publication agreements and rights remain reserved.
+
