@@ -19,6 +19,11 @@ assert.deepEqual(C.publicRow({rankAlias:'Test',chapters:12,stars:36,uid:'private
 assert.deepEqual(C.normalizeRemote({version:1,saveJson:JSON.stringify(a)},validator),a);
 assert.equal(C.normalizeRemote({version:1,saveJson:'invalid'},validator),null);
 assert.equal(C.normalizeRemote({version:2,saveJson:JSON.stringify(a)},validator),null);
+const a2=state(10,{}, {adventure:{0:{generation:1,seen:['crew'],calibrated:false,attempts:1}}});
+const b2=state(20,{}, {adventure:{0:{generation:1,seen:['diagram'],calibrated:false,attempts:2}}});
+assert.deepEqual(new Set(C.mergeProgress(a2,b2,validator).adventure[0].seen),new Set(['crew','diagram']));
+const replay=state(30,{}, {adventure:{0:{generation:2,seen:[],calibrated:false,attempts:0}}});
+assert.deepEqual(C.mergeProgress(b2,replay,validator).adventure[0].seen,[]);
 const source=fs.readFileSync(path.join(base,'fluid-rpg-cloud-text.js'),'utf8');
 const localeRows=source.split('\n').filter(x=>/^[A-Za-z]+\|/.test(x));
 assert.ok(localeRows.length>=25);for(const row of localeRows){const v=row.split('|');assert.equal(v.length,8,v[0]);assert.ok(v.every(x=>x.trim()),v[0]);}

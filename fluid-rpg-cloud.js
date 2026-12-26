@@ -7,7 +7,7 @@ const config=root.NEREIDA_FIREBASE_CONFIG||null,validConfig=!!(config&&config.ap
 const clone=x=>JSON.parse(JSON.stringify(x));
 function mergeProgress(local,remote,validate){const a=validate(local),b=validate(remote);if(!a)return b;if(!b)return a;const newer=Number(a.time)>=Number(b.time)?a:b,other=newer===a?b:a,merged=clone(newer);
  merged.records={};for(let i=0;i<12;i++){let x=a.records[i],y=b.records[i];if(!x&&!y)break;merged.records[i]=!x?y:!y?x:x.stars>y.stars?x:y.stars>x.stars?y:newer.records[i]||x;}
- merged.params={...other.params,...newer.params};merged.attempts={};for(let i=0;i<12;i++)merged.attempts[i]=Math.max(a.attempts?.[i]||0,b.attempts?.[i]||0);
+ merged.params={...other.params,...newer.params};merged.adventure={};for(let i=0;i<12;i++){const x=newer.adventure?.[i],y=other.adventure?.[i];if(!x&&!y)continue;if(!x||!y){merged.adventure[i]=x||y;continue;}if((x.generation||0)!==(y.generation||0)){merged.adventure[i]=(x.generation||0)>(y.generation||0)?x:y;continue;}merged.adventure[i]={...y,...x,seen:[...new Set([...(y.seen||[]),...(x.seen||[])])],calibrated:x.calibrated||y.calibrated,stock:x.stock||y.stock,choices:{...y.choices,...x.choices},attempts:Math.max(x.attempts||0,y.attempts||0),calAttempts:Math.max(x.calAttempts||0,y.calAttempts||0)};}merged.attempts={};for(let i=0;i<12;i++)merged.attempts[i]=Math.max(a.attempts?.[i]||0,b.attempts?.[i]||0);
  merged.started=a.started||b.started;merged.name=newer.name||other.name;merged.time=Math.max(a.time||0,b.time||0);let n=Object.keys(merged.records).length;
  if(!merged.started&&n)merged.started=true;if(merged.selected>n)merged.selected=Math.min(n,11);if(!merged.records[merged.selected]&&merged.phase==='debrief')merged.phase='map';
  return validate(merged);
