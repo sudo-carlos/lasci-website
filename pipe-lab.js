@@ -1,8 +1,10 @@
 (()=>{'use strict';
 const I=window.LaSCII18n,M=window.PipeModel,$=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)],clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const numberFormatters=new Map();
+function numberFormatter(d){const locale=I.locale(),key=locale+'|'+d;let f=numberFormatters.get(key);if(!f){f=new Intl.NumberFormat(locale,{maximumSignificantDigits:d});numberFormatters.set(key,f)}return f}
 const N={circle:['Circular','Circular'],square:['Quadrada','Square'],rectangle:['Retangular','Rectangular'],triangle:['Triangular equilátera','Equilateral triangular'],annulus:['Anular concêntrica','Concentric annular']},R={laminar:['Laminar','Laminar'],turbulent:['Turbulento','Turbulent'],transition:['Transição','Transition'],outside:['Fora do domínio','Outside domain']};
 let shape='circle',basis='dh',S,rows,sectionCache=null,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,phase=0,raf=0,last=0,visible=false;
-const tr=(a,b)=>I.t(a,b),tx=(a)=>I.t(a[0],a[1]),fmt=(x,n=3)=>!Number.isFinite(x)?'—':((Math.abs(x)<.0001&&x!==0)||Math.abs(x)>=1e7?x.toExponential(2).replace('.',I.decimalMark()):new Intl.NumberFormat(I.locale(),{maximumSignificantDigits:n}).format(x));
+const tr=(a,b)=>I.t(a,b),tx=(a)=>I.t(a[0],a[1]),fmt=(x,n=3)=>!Number.isFinite(x)?'—':((Math.abs(x)<.0001&&x!==0)||Math.abs(x)>=1e7?x.toExponential(2).replace('.',I.decimalMark()):numberFormatter(n).format(x));
 const metrics=['pipeRe','pipeF','pipeQ','pipeDP','pipeHead','pipePower','pipePo'];
 function range(a,scale=1,n=4){if(!a)return'—';const lo=fmt(a[0]*scale,n),hi=fmt(a[1]*scale,n);return lo===hi?lo:lo+'–'+hi;}
 const specs={pipeD:[10,300,true],pipeAspect:[.2,1,false],pipeRatio:[.15,.8,false],pipeU:[.001,8,true],pipeL:[.5,100,true],pipeEps:[0,.5,false],pipeMinor:[0,20,false]};
@@ -79,13 +81,18 @@ function drawSection(){if(!S)return;const t=setup('pipeSection');if(!t)return;co
  label(z,tx(N[g.shape]),12,15,12,'#d8eae2','left',650);label(z,'Dₕ = '+fmt(g.dh*1000,4)+' mm',w-12,h-14,12,'#d8eae2','right');
  if(S.f.regime==='transition'||S.f.regime==='outside')label(z,tr('Sem perfil único','No unique profile'),cx,cy,12,'#fff','center',700);else label(z,'uₘₐₓ/U ≈ '+fmt(bm.max,3),11,h-14,11,'#d8eae2','left');
 }
+let pressureCache=null;
 function drawPressure(){if(!S)return;const t=setup('pipePressure');if(!t)return;const {z,w,h}=t,x0=57,x1=w-24,pTop=19,pBottom=h*.57,tubeTop=h*.68,tubeH=Math.max(34,h*.21),width=x1-x0;
- const max=S.total?Math.max(S.total[1],1e-12):1,Y=p=>pBottom-(p/max)*(pBottom-pTop-9);
+ const max=S.total?Math.max(S.total[1],1e-12):1,Y=p=>pBottom-(p/max)*(pBottom-pTop-9),cv=t.c,key=[cv.width,cv.height,w,h,I.locale()].join('|');
+ if(pressureCache?.key===key&&pressureCache.S===S){z.save();z.setTransform(1,0,0,1,0,0);z.drawImage(pressureCache.bitmap,0,0);z.restore();}
+ else{
  z.fillStyle='#f8fbf8';z.fillRect(0,0,w,h);for(let j=0;j<=3;j++){let v=max*j/3,y=Y(v);line(z,x0,y,x1,y);label(z,fmt(v*.001,3),x0-7,y,10,ink,'right');}line(z,x0,pTop,x0,pBottom,'#648e80');line(z,x0,pBottom,x1,pBottom,'#648e80');
  label(z,tr('Pressão relativa (kPa)','Relative pressure (kPa)'),x0,pTop-8,10,ink,'left',700);
  if(S.total){if(S.total[0]!==S.total[1]){z.fillStyle='#d4be8d50';z.beginPath();z.moveTo(x0,Y(S.total[0]));z.lineTo(x0,Y(S.total[1]));z.lineTo(x1,Y(S.minor));z.lineTo(x1,Y(S.minor));z.closePath();z.fill();}for(const v of new Set(S.total)){line(z,x0,Y(v),x1,Y(S.minor),accent,2.5,S.total[0]!==S.total[1]?[5,3]:[]);}if(S.minor>0)line(z,x1,Y(S.minor),x1,Y(0),'#d1a15f',3,[3,2]);}
  label(z,'0',x0,pBottom+12,10);label(z,fmt(S.L,4)+' m',x1,pBottom+12,10);label(z,tr('Distância axial','Axial distance'),(x0+x1)/2,pBottom+12,10);
  const grad=z.createLinearGradient(x0,0,x1,0);grad.addColorStop(0,'#649f9a');grad.addColorStop(1,'#2b6272');z.fillStyle=grad;z.fillRect(x0,tubeTop,width,tubeH);line(z,x0,tubeTop,x1,tubeTop,'#22514f',3);line(z,x0,tubeTop+tubeH,x1,tubeTop+tubeH,'#22514f',3);
+ const bitmap=pressureCache?.bitmap||document.createElement('canvas');bitmap.width=cv.width;bitmap.height=cv.height;bitmap.getContext('2d').drawImage(cv,0,0);pressureCache={key,S,bitmap};
+ }
  z.save();z.beginPath();z.rect(x0,tubeTop,width,tubeH);z.clip();for(let i=0;i<32;i++){const r=(i%8+.5)/8,velocity=S.f.regime==='laminar'?Math.max(.08,4*r*(1-r)):S.f.regime==='turbulent'?(Math.min(r,1-r)*2)**(1/7):.8;let x=x0+((i*.137+phase*velocity)%1)*width,y=tubeTop+r*tubeH;line(z,x-9,y,x+5,y,'#dceee6aa',1.4);z.fillStyle='#eaf5eb';z.beginPath();z.arc(x+5,y,1.6,0,Math.PI*2);z.fill();}z.restore();
  label(z,tr('Entrada','Inlet'),x0,tubeTop+tubeH+12,10,ink,'left');label(z,tr('Saída','Outlet'),x1,tubeTop+tubeH+12,10,ink,'right');
 }

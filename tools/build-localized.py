@@ -74,14 +74,27 @@ class Translator(HTMLParser):
    for name,prefix in [('aria-label','aria'),('alt','alt'),('title','title'),('placeholder','placeholder')]:
     if 'data-'+prefix+'-pt' in a and 'data-'+prefix+'-en' in a:
      raw=attr(raw,name,self.t(a['data-'+prefix+'-pt'],a['data-'+prefix+'-en']))
-   if tag=='html':
-    raw=attr(raw,'lang',LANGS[self.lang][0]);raw=attr(raw,'data-site-locale',self.lang);raw=attr(raw,'data-locale-page',self.page)
-   if tag=='a' and a.get('href'):
-    href=a['href'];u=urlsplit(href)
-    if not u.scheme and not u.netloc and (href.startswith('#') or u.path in self.pages):
+   # These shared controls are translated by the runtime as their state
+   # changes, and must also have correct names in accessible static HTML.
+   if tag=='nav' and a.get('id')=='main-nav':
+    raw=attr(raw,'aria-label',self.t('Navegação principal','Main navigation'))
+   if tag=='button' and 'menu' in a.get('class','').split():
+    raw=attr(raw,'aria-label',self.t('Abrir menu','Open menu'))
+  # Root templates retain their Portuguese markup and canonical URL, but expose
+  # route metadata so the runtime can keep subsequent navigation in the active
+  # language even when a visitor starts on an automatically detected root page.
+  if not blocked and tag=='html':
+   raw=attr(raw,'data-locale-page',self.page)
+   if self.lang:
+    raw=attr(raw,'lang',LANGS[self.lang][0]);raw=attr(raw,'data-site-locale',self.lang)
+  if not blocked and tag=='a' and a.get('href'):
+   href=a.get('data-local-route',a['href']);u=urlsplit(href)
+   if not u.scheme and not u.netloc and (href.startswith('#') or u.path in self.pages):
+    raw=attr(raw,'data-local-route',href)
+    if self.lang:
      page=self.page if href.startswith('#') else u.path
      target=route(self.lang,page)+('?' + u.query if u.query else '')+('#'+u.fragment if u.fragment else '')
-     raw=attr(raw,'href',target);raw=attr(raw,'data-local-route',href)
+     raw=attr(raw,'href',target)
   if raw!=orig:self.patches.append((start,end,raw))
   if tag not in VOID and not selfclose:self.stack.append((tag,end,do,trans,blocked))
  def handle_endtag(self,tag):
@@ -108,7 +121,7 @@ def clean(s,private):
   s=re.sub(r'(<body\b[^>]*>)\s*<div class="preview">.*?</div>',r'\1',s,count=1,flags=re.S)
  return s
 
-def meta(source,lang,page,title,description,private):
+def meta(source,lang,page,title,description,private,language_label):
  canonical=PUBLIC+route(lang,page)
  im,w,h=IMAGES.get(page,DEFAULT_IMAGE);image=PUBLIC+im
  locale=LANGS[lang or 'pt'][1]
@@ -120,19 +133,22 @@ def meta(source,lang,page,title,description,private):
   parts.append(f'<meta property="{key}" content="{esc(val)}">')
  for l,(_,loc,_) in LANGS.items():
   if loc!=locale:parts.append(f'<meta property="og:locale:alternate" content="{loc}">')
- for key,val in [('twitter:card','summary_large_image'),('twitter:title',title),('twitter:description',description),('twitter:image',image)]:
+ for key,val in [('twitter:card','summary_large_image'),('twitter:title',title),('twitter:description',description),('twitter:image',image),('twitter:image:alt','LaSCI · '+('Nereida' if page=='jogo-nereida.html' else 'UFCAT'))]:
   parts.append(f'<meta name="{key}" content="{esc(val)}">')
  # One conservative Organization node, no unsupported figures or claims.
  if page=='index.html':
   schema={'@context':'https://schema.org','@type':'ResearchOrganization','name':'Laboratório de Simulações Computacionais Inteligentes (LaSCI)','url':PUBLIC,'logo':PUBLIC+'images/website_logo.svg','parentOrganization':{'@type':'CollegeOrUniversity','name':'Universidade Federal de Catalão'},'address':{'@type':'PostalAddress','addressLocality':'Catalão','addressRegion':'Goiás','addressCountry':'BR'}}
   parts.append('<script type="application/ld+json">'+json.dumps(schema,ensure_ascii=False,separators=(',',':'))+'</script>')
+ # Static pages remain navigable without JavaScript (including mobile).
+ # The language links below the header replace the inactive legacy buttons.
+ parts.append('<noscript><style>.topbar .header-actions{display:none!important}.topbar{height:auto!important;min-height:72px;flex-wrap:wrap;padding-block:12px;gap:12px}.topbar nav{display:flex!important;position:static!important;max-height:none;overflow:visible;flex:1 1 100%;flex-wrap:wrap;flex-direction:row;justify-content:flex-start;align-items:center;padding:0;border:0;box-shadow:none;gap:8px 16px}.topbar nav a{display:flex;align-items:center;min-height:44px;padding:8px 0;border-bottom:0;white-space:normal}</style></noscript>')
  parts.append('<!-- LASCI SEO END -->')
  source=re.sub(r'<title>.*?</title>',lambda _: '<title>'+esc(title)+'</title>',source,count=1,flags=re.S)
  source=re.sub(r'<meta\s+name="description"\s+content="[^"]*"\s*/?>',lambda _: '<meta name="description" content="'+esc(description)+'">',source,count=1)
  source=source.replace('</head>','\n'+'\n'.join(parts)+'\n</head>',1)
  # No-JS language navigation; language variants also listed in head + sitemap.
  links=' '.join(f'<a href="{esc(route(l,page) if lang else "./"+route(l,page))}" hreflang="{LANGS[l][0]}" lang="{LANGS[l][0]}">{esc(LANGS[l][2])}</a>' for l in LANGS)
- fallback='<!-- LASCI LANG FALLBACK START --><noscript><nav class="seo-language-links" aria-label="Language">'+links+'</nav></noscript><!-- LASCI LANG FALLBACK END -->'
+ fallback='<!-- LASCI LANG FALLBACK START --><noscript><nav class="seo-language-links" aria-label="'+esc(language_label)+'">'+links+'</nav></noscript><!-- LASCI LANG FALLBACK END -->'
  source=source.replace('</header>','</header>'+fallback,1)
  return source
 
@@ -148,11 +164,11 @@ def generate(root,out,private):
   elif page=='publicacoes.html':pt,en='LaSCI | Publicações','LaSCI | Publications'
   else:pt=en=default_title
   lead=probe.first_main_p or (default_title,default_title)
-  root_desc=GAME_DESC['pt'] if page=='jogo-nereida.html' else trim(lead[0]);(out/page).write_text(meta(source,None,page,pt,root_desc,private))
+  root_desc=GAME_DESC['pt'] if page=='jogo-nereida.html' else trim(lead[0]);root_tr=Translator(source,None,dicts,pages,page);root_tr.feed(source);(out/page).write_text(meta(root_tr.output(),None,page,pt,root_desc,private,'Idioma'))
   for l in LANGS:
    tr=Translator(source,l,dicts,pages,page);tr.feed(source);result=tr.output();result=result.replace('<head>','<head><base href="../">',1)
    title=tr.t(pt,en);desc=GAME_DESC[l] if page=='jogo-nereida.html' else trim(tr.t(*lead))
-   localized=meta(result,l,page,title,desc,private)
+   localized=meta(result,l,page,title,desc,private,tr.t('Idioma','Language'))
    if tr.missing:missing.append((page,l,sorted(tr.missing)))
    dest=out/l/page;dest.parent.mkdir(exist_ok=True);dest.write_text(localized)
  # Reciprocal hreflang sitemap for all public and x-default URLs.

@@ -1,6 +1,8 @@
 (()=>{'use strict';
 const I=window.LaSCII18n,M=window.PorousModel,$=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)],clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const tr=(pt,enText)=>I.t(pt,enText),fmt=(x,n=4)=>!Number.isFinite(x)?'—':((Math.abs(x)<.001&&x!==0)||Math.abs(x)>=1e6?x.toExponential(2).replace('.',I.decimalMark()):new Intl.NumberFormat(I.locale(),{maximumSignificantDigits:n}).format(x));
+const numberFormatters=new Map();
+function numberFormatter(d){const locale=I.locale(),key=locale+'|'+d;let f=numberFormatters.get(key);if(!f){f=new Intl.NumberFormat(locale,{maximumSignificantDigits:d});numberFormatters.set(key,f)}return f}
+const tr=(pt,enText)=>I.t(pt,enText),fmt=(x,n=4)=>!Number.isFinite(x)?'—':((Math.abs(x)<.001&&x!==0)||Math.abs(x)>=1e6?x.toExponential(2).replace('.',I.decimalMark()):numberFormatter(n).format(x));
 const scenes={uniform:['Homogêneo','Homogeneous'],channel:['Canal preferencial','Preferential channel'],layers:['Camadas em série','Layers in series'],parallel:['Camadas em paralelo','Parallel layers'],clog:['Entupimento parcial','Partial clogging'],current:['Meio atual','Current medium']},name=k=>I.t(scenes[k][0],scenes[k][1]);
 let mode='velocity',bed,activeScene='channel',k=M.scenario(activeScene),sol=M.solveDarcy(k),lines=M.streamlines(sol),field='speed',brush=.03,history=[],painting=false,cursor=null,lastCell=null,phase=0,raf=0,last=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,visible=false;
 const scenarioResults={};for(const v of Object.keys(scenes).filter(x=>x!=='current'))scenarioResults[v]=M.solveDarcy(M.scenario(v)).mean;
@@ -97,11 +99,18 @@ function raster(kind){if(kind==='edit'&&editBitmap)return editBitmap;if(kind===f
  if(kind==='edit')editBitmap=c;else fieldBitmap={field:kind,cv:c};return c;
 }
 function mapBounds(w,h){const aw=w-44,ah=h-46,width=Math.min(aw,2*ah),height=width*.5;return{x:(w-width)/2,y:(h-height)/2,width,height};}
-function mapBackground(T,bitmap){let{z,w,h}=T;const b=mapBounds(w,h);z.fillStyle='#163e43';z.fillRect(0,0,w,h);for(let x=0;x<w;x+=27)line(z,x,0,x,h,'#8bb7b212');for(let y=0;y<h;y+=27)line(z,0,y,w,y,'#8bb7b212');z.imageSmoothingEnabled=false;z.drawImage(bitmap,b.x,b.y,b.width,b.height);z.strokeStyle='#d6e9dc';z.lineWidth=1.2;z.strokeRect(b.x,b.y,b.width,b.height);
- label(z,tr('Entrada','Inlet'),b.x,12,10,'#e0efe5','left');label(z,tr('Saída','Outlet'),b.x+b.width,12,10,'#e0efe5','right');label(z,'L',w/2,h-10,10,'#dcebe2','center');return b;}
+const mapBackgroundCache=new WeakMap();
+function mapBackground(T,bitmap){let{z,w,h}=T;const b=mapBounds(w,h),canvas=z.canvas,key=[canvas.width,canvas.height,w,h,I.locale()].join('|'),old=mapBackgroundCache.get(canvas);
+ if(old?.key===key&&old.raster===bitmap){z.imageSmoothingEnabled=false;z.save();z.setTransform(1,0,0,1,0,0);z.drawImage(old.bitmap,0,0);z.restore();return b}
+z.fillStyle='#163e43';z.fillRect(0,0,w,h);for(let x=0;x<w;x+=27)line(z,x,0,x,h,'#8bb7b212');for(let y=0;y<h;y+=27)line(z,0,y,w,y,'#8bb7b212');z.imageSmoothingEnabled=false;z.drawImage(bitmap,b.x,b.y,b.width,b.height);z.strokeStyle='#d6e9dc';z.lineWidth=1.2;z.strokeRect(b.x,b.y,b.width,b.height);
+ label(z,tr('Entrada','Inlet'),b.x,12,10,'#e0efe5','left');label(z,tr('Saída','Outlet'),b.x+b.width,12,10,'#e0efe5','right');label(z,'L',w/2,h-10,10,'#dcebe2','center');
+ const layer=old?.bitmap||document.createElement('canvas');layer.width=canvas.width;layer.height=canvas.height;layer.getContext('2d').drawImage(canvas,0,0);mapBackgroundCache.set(canvas,{key,raster:bitmap,bitmap:layer});return b;}
 function drawEdit(){let T=ctx('porEdit');if(!T)return;const{z}=T,b=mapBackground(T,raster('edit'));if(cursor){const dx=b.width/M.NX,dy=b.height/M.NY,r=Number($('porSize').value);z.strokeStyle='#fff';z.lineWidth=1.5;z.beginPath();z.arc(b.x+(cursor.i+.5)*dx,b.y+(cursor.j+.5)*dy,(r+.5)*dx,0,Math.PI*2);z.stroke();}}
+let linePaths=null;
 function drawField(){let T=ctx('porField');if(!T)return;const{z}=T,b=mapBackground(T,raster(field)),X=p=>b.x+p[0]*b.width,Y=p=>b.y+2*p[1]*b.height;
- z.save();z.beginPath();z.rect(b.x,b.y,b.width,b.height);z.clip();for(let i=0;i<lines.length;i++){const l=lines[i],points=l.points;z.beginPath();z.strokeStyle='#fcf8e6a0';z.lineWidth=.85;for(let j=0;j<points.length;j++){j===0?z.moveTo(X(points[j]),Y(points[j])):z.lineTo(X(points[j]),Y(points[j]));}z.stroke();
+ const key=[b.x,b.y,b.width,b.height].join('|');if(typeof Path2D==='function'&&(!linePaths||linePaths.lines!==lines||linePaths.key!==key)){linePaths={lines,key,paths:lines.map(l=>{const p=new Path2D();l.points.forEach((point,j)=>j?p.lineTo(X(point),Y(point)):p.moveTo(X(point),Y(point)));return p})};}
+
+ z.save();z.beginPath();z.rect(b.x,b.y,b.width,b.height);z.clip();for(let i=0;i<lines.length;i++){const l=lines[i],points=l.points;z.strokeStyle='#fcf8e6a0';z.lineWidth=.85;if(linePaths?.lines===lines&&linePaths.key===key)z.stroke(linePaths.paths[i]);else{z.beginPath();for(let j=0;j<points.length;j++){j===0?z.moveTo(X(points[j]),Y(points[j])):z.lineTo(X(points[j]),Y(points[j]));}z.stroke();}
  const d=((phase+i*.137)%1)*l.len;let lo=0,hi=l.dist.length-1;while(hi-lo>1){let m=(hi+lo)>>1;if(l.dist[m]<d)lo=m;else hi=m;}const d1=l.dist[lo],d2=l.dist[hi],t=d2>d1?(d-d1)/(d2-d1):0,a=points[lo],c=points[hi],p=[a[0]+(c[0]-a[0])*t,a[1]+(c[1]-a[1])*t];z.fillStyle='#fff7d9';z.beginPath();z.arc(X(p),Y(p),1.8,0,Math.PI*2);z.fill();}
  z.restore();}
 function editMessage(){const text=activeScene?name(activeScene):tr('Meio personalizado','Custom medium');$('porEditStatus').textContent=text+' · '+tr('Pincel: ','Brush: ')+fmt(brush,3)+' K₀'+(cursor?' · '+tr('Célula ','Cell ')+(cursor.i+1)+', '+(cursor.j+1):'');}
