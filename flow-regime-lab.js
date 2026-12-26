@@ -2,12 +2,14 @@
 (()=>{
 "use strict";
 const I=window.LaSCII18n,M=window.FlowRegimeModel;
+const numberFormatters=new Map();
+function numberFormatter(d){const locale=I.locale(),key=locale+'|'+d;let f=numberFormatters.get(key);if(!f){f=new Intl.NumberFormat(locale,{maximumSignificantDigits:d});numberFormatters.set(key,f)}return f}
 if(!M||!document.getElementById('regimeMap'))return;
 const $=id=>document.getElementById(id);
 const V=M.DOMAIN, F=M.FLUID, log=Math.log10, clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const state={orientation:'horizontal',gas:.5,liquid:.1,diameter:60,length:128,
  lang:I.lang,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,
- time:0,visible:true};
+ time:0,visible:false};
 const names={
  SS:{pt:'Estratificado liso',en:'Smooth stratified',shortPt:['Estratificado','liso'],shortEn:['Smooth','stratified'],color:'#d3e9f3',edge:'#507b93',
  ptDesc:'A gravidade separa as fases: a água ocupa a parte inferior e o ar escoa acima de uma interface aproximadamente plana. A tensão interfacial é insuficiente para gerar ondas sustentadas.',
@@ -40,7 +42,7 @@ const mapCtx=map.getContext('2d'),simCtx=anim.getContext('2d');
 let cached={key:null,grid:null,candidates:{},labels:{}},mapGeometry=null,layout=null,lastFrame=0,raf=0,current={horizontal:null,vertical:null};
 const range={gas:[V.gMin,V.gMax],liquid:[V.lMin,V.lMax]};
 function localized(pt,en){return I.t(pt,en)}
-function fmt(x,d=3){return new Intl.NumberFormat(I.locale(),{maximumSignificantDigits:d}).format(x)}
+function fmt(x,d=3){return numberFormatter(d).format(x)}
 function inputNumber(x){return String(Number(x.toPrecision(4)))}
 function toSlider(value,kind){const [a,b]=range[kind];return Math.round((log(value)-log(a))/(log(b)-log(a))*1000)}
 function fromSlider(value,kind){const [a,b]=range[kind];return Number((10**(log(a)+(log(b)-log(a))*value/1000)).toPrecision(4))}

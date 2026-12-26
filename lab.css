@@ -144,3 +144,29 @@
 .lab-equations math{display:block;max-width:none;margin:0;color:#214b46;font-size:clamp(1rem,1.65vw,1.3rem);font-family:math,"Cambria Math","STIX Two Math",serif;min-width:max-content}
 .lab-equations math annotation{display:none}
 @media(max-width:550px){.lab-equations{justify-items:start}.lab-equations math{margin-inline:auto;font-size:1rem}}
+
+/* Flexible controls and labels across narrow/multilingual workbenches.
+   Do not resize chart canvases or alter numerical axes. */
+:where(.lab-work-heading,.lab-panel-top,.lab-result,.lab-comp-item,.lab-orientation,
+ .lab-properties,.lab-velocity,.wake-controls-bottom,.settle-playback,.por-divider,
+ .por-field-select,.pipe-compare-top)>*{min-width:0}
+.lab-work-heading,.lab-panel-top,.por-field-select{flex-wrap:wrap}
+.lab-work-heading .button,.lab-small-button{white-space:normal;max-width:100%;overflow-wrap:anywhere;text-align:center}
+.lab-panel-top>div{flex:1 1 auto;min-width:0}
+.lab-model-label{flex:0 1 auto;overflow-wrap:anywhere}
+.lab-result>div,.lab-comp-item>div{min-width:0}
+:where(.lab-control,.lab-control-label,.lab-properties,.lab-result,.lab-comp-item,.lab-metric,.lab-card-main,.lab-method-body,.wake-shape,.por-scenes button,.pipe-shapes button,.ero-control,.ero-mini,.settle-control,.pipe-control,.por-control,.por-scenario-row) :is(label,span,strong,small,button,h3,h4){overflow-wrap:anywhere}
+:where(.lab-segmented,.lab-legend,.wake-choice-row,.pipe-presets,.por-presets,.por-scenes,.settle-presets,.ero-presets)>button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+:where(.lab-controls-card,.lab-panel,.lab-comparison) :is(select,input){max-width:100%}
+:where(.lab-method details,.lab-method-body,.lab-explore-grid article){min-width:0;max-width:100%;overflow-wrap:anywhere}
+@media(max-width:600px){
+ .lab-velocity{grid-template-columns:minmax(0,1fr)}
+ :where(.lab-properties,.lab-control,.ero-control,.ero-mini,.settle-control,.pipe-control,.por-control,.lab-export-options) :is(input:not([type=range]),select){font-size:16px;min-width:0}
+ .lab-panel-top .lab-model-label{max-width:100%;text-align:left}
+ .lab-panel-top .lab-small-button{min-width:44px;max-width:100%}
+ .lab-work-heading .button{align-self:flex-start}
+}
+@media(pointer:coarse){
+ :where(.lab-legend,.wake-choice-row,.pipe-presets,.por-presets,.por-brush,.settle-presets,.ero-presets)>button,
+ .lab-small-button,.lab-segmented button{min-height:44px}
+}

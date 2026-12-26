@@ -1,11 +1,13 @@
 (()=>{"use strict";
 const I=window.LaSCII18n,M=window.ErosionModel;if(!M)return;
+const numberFormatters=new Map();
+function numberFormatter(d){const locale=I.locale(),key=locale+'|'+d;let f=numberFormatters.get(key);if(!f){f=new Intl.NumberFormat(locale,{maximumSignificantDigits:d});numberFormatters.set(key,f)}return f}
 const $=id=>document.getElementById(id),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),rad=x=>x*Math.PI/180;
 const initial=()=>({v:104,alpha:30,d:326,h:1.34,rho:7700,flow:1,area:10,erodent:'silica',mode:'hardness',a:null,b:null});
-let S={p:initial(),material:'steel',compare:'materials',lang:I.lang,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,visible:true};
+let S={p:initial(),material:'steel',compare:'materials',lang:I.lang,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,visible:false};
 let result=null,angleGeom=null,mapGeom=null,cache=null,lastFrame=0,raf=0,animationTime=0,visual={...S.p};
 const L=(pt,en)=>I.t(pt,en);
-function fmt(x,n=4){if(!Number.isFinite(x))return '—';if(x!==0&&(Math.abs(x)<.001||Math.abs(x)>=1e6)){const [m,e]=x.toExponential(n-1).split('e');return new Intl.NumberFormat(I.locale(),{maximumSignificantDigits:n}).format(Number(m))+'e'+Number(e)}return new Intl.NumberFormat(I.locale(),{maximumSignificantDigits:n}).format(x)}
+function fmt(x,n=4){if(!Number.isFinite(x))return '—';if(x!==0&&(Math.abs(x)<.001||Math.abs(x)>=1e6)){const [m,e]=x.toExponential(n-1).split('e');return numberFormatter(n).format(Number(m))+'e'+Number(e)}return numberFormatter(n).format(x)}
 const sl=['v','alpha','d','h'],mini=['rho','flow','area'];
 function sync(){
  for(const k of sl){$(k+'Slider').value=String(S.p[k]);$(k+'Input').value=String(Number(S.p[k].toPrecision(6)));$(k+'Slider').setAttribute('aria-valuetext',fmt(S.p[k]))}

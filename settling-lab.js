@@ -1,16 +1,18 @@
 (()=>{"use strict";
 const I=window.LaSCII18n,M=window.SettlingModel;if(!M)return;
+const numberFormatters=new Map();
+function numberFormatter(d){const locale=I.locale(),key=locale+'|'+d;let f=numberFormatters.get(key);if(!f){f=new Intl.NumberFormat(locale,{maximumSignificantDigits:d});numberFormatters.set(key,f)}return f}
 const $=id=>document.getElementById(id),clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
-const S={lang:I.lang,p:{d:250e-6,rhoP:2650,rhoF:998.2,mu:.001002},id:'bl',fluid:'water',fraction:0,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,visible:true};
+const S={lang:I.lang,p:{d:250e-6,rhoP:2650,rhoF:998.2,mu:.001002},id:'bl',fluid:'water',fraction:0,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,visible:false};
 const fields={diam:[10,20000,'d',1e-6],rhoP:[50,20000,'rhoP',1],rhoF:[.5,1500,'rhoF',1],mu:[1e-5,2,'mu',1]};
 let solutions=[],active=null,duration=1,previous=0,raf=0;
 const L=(pt,en)=>I.t(pt,en);
 function fmt(x,d=4){
  if(x===null||!Number.isFinite(x))return '—';
  if(x!==0&&(Math.abs(x)<.0001||Math.abs(x)>=1e6)){
-  const [m,e]=x.toExponential(d-1).split('e');return new Intl.NumberFormat(I.locale(),{maximumSignificantDigits:d}).format(Number(m))+'e'+String(Number(e));
+  const [m,e]=x.toExponential(d-1).split('e');return numberFormatter(d).format(Number(m))+'e'+String(Number(e));
  }
- return new Intl.NumberFormat(I.locale(),{maximumSignificantDigits:d}).format(x);
+ return numberFormatter(d).format(x);
 }
 function timeFmt(t){if(t===null||!Number.isFinite(t))return '—';if(t>0&&t<.001)return fmt(t*1e6)+' µs';if(t>0&&t<1)return fmt(t*1000)+' ms';return fmt(t)+' s'}
 function valFor(k){const [,,prop,s]=fields[k];return S.p[prop]/s}
@@ -117,7 +119,17 @@ function drawDrag(){
  for(const r of valid){const large=r.id===S.id;if(large){line(c,xf(r.re),t,xf(r.re),t+ph,'#7b9891',1,[3,4])}marker(c,xf(r.re),yf(r.cd),M.MODELS[r.id].color,large)}
  c.restore();
 }
+let velocityCache=null;
 function drawVelocity(){
+ const cv=$('velocityChart'),f=fit('velocityChart'),cacheKey=[cv.width,cv.height,f.w,f.h,S.id,duration,I.locale()].join('|');
+ if(f.w<70||f.h<70)return;
+ if(velocityCache?.key===cacheKey&&velocityCache.solutions===solutions&&active){
+  const {bitmap,geometry}=velocityCache,{c}=f,{l,t,pw,ph,xf,yf}=geometry;
+  c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(bitmap,0,0);c.restore();
+  c.save();c.beginPath();c.rect(l,t,pw,ph);c.clip();
+  const tm=S.fraction*duration;line(c,xf(tm),t,xf(tm),t+ph,'#879f99',1,[3,4]);marker(c,xf(tm),yf(M.at(active,tm).v),M.MODELS[S.id].color,true);c.restore();
+  return;
+ }
  const valid=solutions.filter(r=>r.valid),mag=Math.max(1e-12,...valid.map(r=>Math.abs(r.v))),sign=active?.dir??1;
  const ymax=active?.neutral ? .01:sign<0?0:mag*1.16,ymin=active?.neutral?-.01:sign<0?-mag*1.16:0;
  const a=axes('velocityChart',{xmin:0,xmax:duration,ymin,ymax,xticks:Array.from({length:5},(_,i)=>duration*i/4),yticks:Array.from({length:5},(_,i)=>ymin+(ymax-ymin)*i/4),xlabel:L('Tempo (s)','Time (s)'),ylabel:L('Velocidade axial (m/s)','Axial velocity (m/s)')});if(!a)return;
@@ -128,6 +140,11 @@ function drawVelocity(){
   const col=M.MODELS[r.id].color;line(c,l,yf(r.v),l+pw,yf(r.v),col,1,[4,5]);c.strokeStyle=col;c.lineWidth=r.id===S.id?2.5:1.55;c.setLineDash(r.id==='sn'?[6,3]:r.id==='stokes'?[3,3]:[]);c.beginPath();
   for(let i=0;i<=210;i++){const tm=duration*i/210,x=xf(tm),y=yf(M.at(r,tm).v);if(i===0)c.moveTo(x,y);else c.lineTo(x,y)}c.stroke();c.setLineDash([]);
  }
+ c.restore();
+ // The curves and axes depend on the selected input, not the animation time.
+ const bitmap=velocityCache?.bitmap||document.createElement('canvas');bitmap.width=cv.width;bitmap.height=cv.height;bitmap.getContext('2d').drawImage(cv,0,0);
+ velocityCache={key:cacheKey,solutions,bitmap,geometry:{l,t,pw,ph,xf,yf}};
+ c.save();c.beginPath();c.rect(l,t,pw,ph);c.clip();
  const tm=S.fraction*duration;line(c,xf(tm),t,xf(tm),t+ph,'#879f99',1,[3,4]);marker(c,xf(tm),yf(M.at(active,tm).v),M.MODELS[S.id].color,true);c.restore();
 }
 function arrow(c,x,y,len,color){
@@ -171,7 +188,8 @@ function drawFrame(){
  $('forceDownVal').textContent=active?fmt(down)+' N':'—';$('forceUpVal').textContent=active?fmt(up)+' N':'—';
  $('forceNetVal').textContent=active?fmt(down-up)+' N':'—';
  $('forceBalance').hidden=!active;
- const play=$('settlePlay');play.dataset.pt=S.paused||S.fraction>=1?'Reproduzir':'Pausar';play.dataset.en=S.paused||S.fraction>=1?'Play':'Pause';play.textContent=I.t(play.dataset.pt,play.dataset.en);play.setAttribute('aria-pressed',String(S.paused||S.fraction>=1));
+ const play=$('settlePlay'),paused=S.paused||S.fraction>=1,pt=paused?'Reproduzir':'Pausar',en=paused?'Play':'Pause',caption=I.t(pt,en);
+ if(play.dataset.pt!==pt)play.dataset.pt=pt;if(play.dataset.en!==en)play.dataset.en=en;if(play.textContent!==caption)play.textContent=caption;if(play.getAttribute('aria-pressed')!==String(paused))play.setAttribute('aria-pressed',String(paused));
  drawParticle();drawVelocity();
 }
 window.addEventListener('lasci-language',e=>{S.lang=e.detail;syncInputs();render()});

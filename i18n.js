@@ -34,13 +34,40 @@ function detect({param=null,manual=null,legacy=null,timezone='',languages=[]}={}
  }
  return{lang:prefs[0]||'en',source:prefs.length?'browser':'fallback'};
 }
-let active='en',initial='en',source='fallback',manual=false,sequence=0;const cache=new Map(),missing=new Set();
+let active='en',initial='en',source='fallback',manual=false,sequence=0;const cache=new Map(),missing=new Set(),requests=new Map(),numberFormats=new Map(),decimalMarks=new Map();
 const KEY='lasci-locale-choice-v2';
 let siteRoot=null;
+function loadDictionary(target){
+ if(cache.has(target))return Promise.resolve(cache.get(target));
+ if(requests.has(target))return requests.get(target);
+ if(!win||!siteRoot)return Promise.reject(Error('No locale host'));
+ const task=(async()=>{
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
+  try{
+   const response=await win.fetch(new URL('locales/'+target+'.json',siteRoot).href,{signal:controller.signal});
+   if(!response.ok)throw Error('locale HTTP '+response.status);
+   const dict=await response.json();
+   if(!dict||typeof dict!=='object'||Array.isArray(dict))throw Error('bad locale');
+   cache.set(target,dict);return dict;
+  }finally{clearTimeout(timer);}
+ })();
+ requests.set(target,task);
+ task.then(()=>requests.delete(target),()=>requests.delete(target));
+ return task;
+}
 if(win){
  try{const sc=win.document.currentScript;siteRoot=new URL('.',sc.src);const url=new URL(win.location.href);let stored,legacy;try{stored=win.localStorage.getItem(KEY);legacy=win.localStorage.getItem('lasci-language');}catch{}
  const routeLocale=normalize(win.document.documentElement.dataset.siteLocale);const selection=detect({param:routeLocale||url.searchParams.get('lang'),manual:stored,legacy,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,languages:win.navigator.languages||[win.navigator.language]});initial=selection.lang;source=selection.source;manual=source==='manual'||source==='url'||source==='legacy';
- win.document.documentElement.lang=LANGS[initial].tag;win.document.documentElement.setAttribute('data-i18n-pending','true');win.setTimeout(()=>win.document.documentElement.removeAttribute('data-i18n-pending'),7000);
+ active=initial;
+ win.document.documentElement.lang=LANGS[initial].tag;
+ // Translated routes already contain the requested language; paint their HTML
+ // immediately. Only auto-detected non-Portuguese canonical pages need a
+ // brief anti-flicker gate. Start dictionaries during HTML parsing, not at footer.
+ if(!routeLocale&&initial!=='pt'){
+  win.document.documentElement.setAttribute('data-i18n-pending','true');
+  win.setTimeout(()=>win.document.documentElement.removeAttribute('data-i18n-pending'),7000);
+ }
+ if(initial!=='pt'&&initial!=='en')loadDictionary(initial).catch(()=>{});
  }catch{initial='en';}
 }
 const US={colour:'color',colours:'colors',colouring:'coloring',visualisation:'visualization',visualisations:'visualizations',normalised:'normalized',normalisation:'normalization',optimisation:'optimization',optimised:'optimized',modelling:'modeling',modelled:'modeled',behaviour:'behavior',behaviours:'behaviors',centre:'center',centres:'centers',centred:'centered',metre:'meter',metres:'meters',litre:'liter',litres:'liters',catalogue:'catalog',aluminium:'aluminum',analyse:'analyze',analysed:'analyzed',rigour:'rigor',organisation:'organization',organised:'organized',favour:'favor',favours:'favors'};
@@ -53,9 +80,7 @@ async function activate(v,{explicit=false,remember=false}={}){
  const target=normalize(v)||'en',id=++sequence;let next=target,failed=false;
  if(target!=='pt'&&target!=='en'&&!cache.has(target)){
   try{
-   if(!win||!siteRoot)throw Error('No locale host');
-   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),5000);
-   try{const resp=await win.fetch(new URL('locales/'+target+'.json',siteRoot).href,{signal:ctrl.signal});if(!resp.ok)throw Error('locale HTTP '+resp.status);const dict=await resp.json();if(!dict||typeof dict!=='object'||Array.isArray(dict))throw Error('bad locale');cache.set(target,dict);}finally{clearTimeout(timer);}
+   await loadDictionary(target);
   }catch{next='en';failed=true;}
  }
  if(id!==sequence)return{applied:false,lang:active,failed:false};
@@ -64,7 +89,12 @@ async function activate(v,{explicit=false,remember=false}={}){
  return{applied:true,lang:active,failed,target};
 }
 function locale(){return LANGS[active].format;}
-function formatNumber(value,opts={}){return new Intl.NumberFormat(locale(),opts).format(value);}
-function decimalMark(){return new Intl.NumberFormat(locale()).formatToParts(1.1).find(x=>x.type==='decimal')?.value||'.';}
+function formatNumber(value,opts={}){
+ const key=locale()+'|'+JSON.stringify(opts);
+ let formatter=numberFormats.get(key);
+ if(!formatter){formatter=new Intl.NumberFormat(locale(),opts);if(numberFormats.size>=64)numberFormats.delete(numberFormats.keys().next().value);numberFormats.set(key,formatter);}
+ return formatter.format(value);
+}
+function decimalMark(){const tag=locale();if(!decimalMarks.has(tag))decimalMarks.set(tag,new Intl.NumberFormat(tag).formatToParts(1.1).find(x=>x.type==='decimal')?.value||'.');return decimalMarks.get(tag);}
 return{LANGS,normalize,detect,t,format,pair,activate,locale,formatNumber,decimalMark,get lang(){return active},get initial(){return initial},get source(){return source},get remembered(){return manual},get missing(){return [...missing]},_setForTest(lang,dict){active=lang;cache.set(lang,dict||{});missing.clear();}};
 });
