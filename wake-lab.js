@@ -126,4 +126,7 @@ new IntersectionObserver(e=>{S.visible=e[0].isIntersecting;if(S.visible){drawVie
 document.addEventListener('visibilitychange',syncFrame);
 function tick(now){raf=0;if(!canAnimate()){last=0;return}const dt=last?Math.min(.07,(now-last)/1000):0;last=now;S.frame+=dt*8*S.speed;if(S.frame>active.frames-1)S.frame=S.start;drawView();drawSignal();raf=requestAnimationFrame(tick)}
 syncButtons();loadCase(false);syncFrame();
+window.LaSCILabData={id:'wake',legend:id=>id==='wakeView'?{title:I.pair(FIELDS[S.field])+' · '+FIELDS[S.field].unit,min:fmt(FIELDS[S.field].min),max:fmt(FIELDS[S.field].max),palette:FIELDS[S.field].palette}:null,ready:id=>id!=='wakeView'||!!data,datasets:[
+{id:'probe',label:['Série temporal da sonda','Probe time series'],read:()=>active.probe.map((v,i)=>({shape:active.shape,Re:active.re,t_U_over_D:i*active.probeDt,v_over_U:v,final_window:i*active.probeDt>=35}))},
+{id:'shape',label:['Comparação de geometrias','Shape comparison'],read:()=>Object.keys(SHAPES).map(shape=>{const r=M.cases[shape+'-'+S.re];return {shape,Re:S.re,selected:shape===S.shape,Strouhal:r.st,mean_drag_coefficient:r.cd,probe_rms_v_over_U:r.rms,cycles:r.cycles}})}]};
 })();

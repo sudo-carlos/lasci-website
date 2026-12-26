@@ -39,7 +39,7 @@ const KEY='lasci-locale-choice-v2';
 let siteRoot=null;
 if(win){
  try{const sc=win.document.currentScript;siteRoot=new URL('.',sc.src);const url=new URL(win.location.href);let stored,legacy;try{stored=win.localStorage.getItem(KEY);legacy=win.localStorage.getItem('lasci-language');}catch{}
- const selection=detect({param:url.searchParams.get('lang'),manual:stored,legacy,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,languages:win.navigator.languages||[win.navigator.language]});initial=selection.lang;source=selection.source;manual=source==='manual'||source==='url'||source==='legacy';
+ const routeLocale=normalize(win.document.documentElement.dataset.siteLocale);const selection=detect({param:routeLocale||url.searchParams.get('lang'),manual:stored,legacy,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,languages:win.navigator.languages||[win.navigator.language]});initial=selection.lang;source=selection.source;manual=source==='manual'||source==='url'||source==='legacy';
  win.document.documentElement.lang=LANGS[initial].tag;win.document.documentElement.setAttribute('data-i18n-pending','true');win.setTimeout(()=>win.document.documentElement.removeAttribute('data-i18n-pending'),7000);
  }catch{initial='en';}
 }

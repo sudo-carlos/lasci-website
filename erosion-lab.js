@@ -192,4 +192,9 @@ function syncFrame(){if(canAnimate()){if(!raf){lastFrame=0;raf=requestAnimationF
 document.addEventListener('visibilitychange',syncFrame);
 function frame(now){raf=0;if(!canAnimate()){lastFrame=0;return}const dt=lastFrame?Math.min(.06,(now-lastFrame)/1000):0;lastFrame=now;animationTime+=dt;const a=1-Math.exp(-dt/.18);for(const k of ['alpha','v','d'])visual[k]+=(S.p[k]-visual[k])*a;drawImpact();raf=requestAnimationFrame(frame)}
 sync();refresh();syncFrame();
+const erosionRow=(p,r)=>({erodent:p.erodent,mode:p.mode,velocity_m_s:p.v,angle_deg:p.alpha,particle_diameter_um:p.d,hardness_GPa:p.h,target_density_kg_m3:p.rho,particle_flow_kg_h:p.flow,impact_area_cm2:p.area,relaxation_a:p.a,relaxation_b:p.b,valid:r.valid,extrapolation_speed:r.extrapolation?.speed,extrapolation_size:r.extrapolation?.size,extrapolation_angle:r.extrapolation?.angle,erosion_mm3_kg:r.E,mass_ratio:r.massRatio,loss_volume_mm3_h:r.lossVolume,loss_mass_mg_h:r.lossMass,depth_mm_h:r.depth,peak_angle_deg:r.peak});
+window.LaSCILabData={id:'erosion',legend:id=>{const r=id==='erosionMap'?heatRaster():null;return r?{title:'E (mm³/kg) · log₁₀',min:fmt(10**r.lo,3),max:fmt(10**r.hi,3),palette:stops}:null},datasets:[
+{id:'condition',label:['Condição de operação','Operating point'],read:()=>[erosionRow(S.p,result)]},
+{id:'angle',label:['Curvas de ângulo de impacto','Impact angle curves'],read:()=>curves().filter(e=>M.compute(e.p).valid).flatMap(e=>Array.from({length:181},(_,i)=>{const p={...e.p,alpha:i/2};return {series:e.name,selected:e.active,...erosionRow(p,M.compute(p))}}))},
+{id:'map',label:['Malha do mapa de erosão','Erosion map grid'],read:()=>result?.valid?Array.from({length:150*112},(_,i)=>{const p={...S.p,alpha:5+85*(i%150+.5)/150,v:170-160*(Math.floor(i/150)+.5)/112};return erosionRow(p,M.compute(p))}):[]}]};
 })();
