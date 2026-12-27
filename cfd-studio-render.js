@@ -15,7 +15,7 @@
   const FIELDS={
     speed:{signed:false,units:'m/s'},pressure:{signed:true,units:'Pa'},
     vorticity:{signed:true,units:'s⁻¹'},u:{signed:true,units:'m/s'},
-    v:{signed:true,units:'m/s'},mesh:{signed:false,units:''},temperature:{signed:false,units:'K'}
+    v:{signed:true,units:'m/s'},mesh:{signed:false,units:''},temperature:{signed:false,units:'K'},liquid:{signed:false,units:'α'}
   };
   function makeLut(stops){
     const out=new Uint8ClampedArray(256*3);
@@ -26,7 +26,8 @@
     return out;
   }
   const THERM=[[27,48,112],[57,117,171],[124,192,192],[240,237,188],[241,160,76],[205,69,52],[118,20,41]];
-  const LUT={sequential:makeLut(SEQ),diverging:makeLut(DIV),thermal:makeLut(THERM)};
+  const VOF=[[242,244,238],[190,221,218],[105,184,199],[35,129,177],[15,73,132]];
+  const LUT={sequential:makeLut(SEQ),diverging:makeLut(DIV),thermal:makeLut(THERM),liquid:makeLut(VOF)};
   function validSnapshot(s){
     if(!s||!Number.isInteger(s.nx)||!Number.isInteger(s.ny)||s.nx<1||s.ny<1||!(s.lx>0)||!(s.ly>0)||!finite(s.lx)||!finite(s.ly))return false;
     const n=s.nx*s.ny;
@@ -47,6 +48,7 @@
       if(finite(q)){actualMin=Math.min(actualMin,q);actualMax=Math.max(actualMax,q);count++}
     }
     const units=FIELDS[field].units;
+    if(field==='liquid'&&count&&s.liquid)return {min:0,max:1,actualMin,actualMax,maxSpeed,field,units};
     if(field==='temperature'&&count&&s.thermal)return {min:s.thermal.cold,max:s.thermal.hot,actualMin,actualMax,maxSpeed,field,units};
     if(field==='mesh'||!count)return {min:null,max:null,actualMin:null,actualMax:null,maxSpeed,field,units};
     // Signed variables are always zero-centered. All extrema are retained.
@@ -150,7 +152,7 @@
       if(!this.pixels||this.scratch.width!==s.nx||this.scratch.height!==s.ny){
         this.scratch.width=s.nx;this.scratch.height=s.ny;this.pixels=this.sc.createImageData(s.nx,s.ny);
       }
-      const p=this.pixels.data,field=stats.field,table=field==='temperature'?LUT.thermal:FIELDS[field].signed?LUT.diverging:LUT.sequential;
+      const p=this.pixels.data,field=stats.field,table=field==='liquid'?LUT.liquid:field==='temperature'?LUT.thermal:FIELDS[field].signed?LUT.diverging:LUT.sequential;
       for(let j=0;j<s.ny;j++)for(let i=0;i<s.nx;i++){
         const k=j*s.nx+i,idx=((s.ny-1-j)*s.nx+i)*4;
         let rgb=s.mask[k]?SOLID:field==='mesh'?PAPER:null;
@@ -281,6 +283,21 @@
       const c=this.canvas;this.ctx.setTransform(1,0,0,1,0,0);this.ctx.fillStyle='#edf3f0';
       this.ctx.fillRect(0,0,c.width,c.height);this.plot=null;this.particleTime=null;this.particles=[];
     }
+    // Marching squares on actual cell-centre α values, linear crossing
+    // interpolation. This is only a contour of the computed field, not a
+    // geometrically reconstructed interface used by the solver.
+    interfaceContour(s){
+      if(!s.liquid)return;
+      const c=this.ctx,alpha=s.liquid,dx=s.lx/s.nx,dy=s.ly/s.ny;
+      c.save();c.lineWidth=1.25;c.strokeStyle='rgba(248,255,250,.96)';c.shadowColor='rgba(9,39,54,.95)';c.shadowBlur=2;c.beginPath();
+      for(let j=0;j<s.ny-1;j++)for(let i=0;i<s.nx-1;i++){
+        const k=j*s.nx+i,a0=alpha[k],a1=alpha[k+1],a2=alpha[k+s.nx+1],a3=alpha[k+s.nx];if((a0>=.5)===(a1>=.5)&&(a0>=.5)===(a2>=.5)&&(a0>=.5)===(a3>=.5))continue;const v=[a0,a1,a2,a3];
+        const corners=[[(i+.5)*dx,(j+.5)*dy],[(i+1.5)*dx,(j+.5)*dy],[(i+1.5)*dx,(j+1.5)*dy],[(i+.5)*dx,(j+1.5)*dy]];
+        let hits=[];for(let e=0;e<4;e++){const q=(e+1)%4,a=v[e],b=v[q];if((a>=.5)===(b>=.5))continue;const t=(.5-a)/(b-a),x=corners[e][0]+t*(corners[q][0]-corners[e][0]),y=corners[e][1]+t*(corners[q][1]-corners[e][1]);hits.push(this.screen(x,y));}
+        const seg=(a,b)=>{c.moveTo(...a);c.lineTo(...b);};if(hits.length===2)seg(hits[0],hits[1]);else if(hits.length===4){const center=(v[0]+v[1]+v[2]+v[3])*.25;if((center>=.5)===(v[0]>=.5)){seg(hits[0],hits[1]);seg(hits[2],hits[3]);}else{seg(hits[0],hits[3]);seg(hits[1],hits[2]);}}
+      }
+      c.stroke();c.restore();
+    }
     inertialParticles(s){
       if(!s.particles)return;const ctx=this.ctx,arr=s.particles;ctx.save();
       for(let i=0;i<arr.length;i+=5){const state=arr[i+4];if(state===2||state===3)continue;const[x,y]=this.screen(arr[i],arr[i+1]);ctx.beginPath();ctx.arc(x,y,state===1?2.6:3.2,0,Math.PI*2);ctx.fillStyle=state===1?'#e8a73e':'#fff4c5';ctx.strokeStyle='#522f1c';ctx.lineWidth=1.1;ctx.fill();ctx.stroke();}
@@ -310,7 +327,7 @@
       }
       if(opts.tracers)this.tracers(s,stats);
       else{this.particleTime=null;this.particles=[]}
-      if(opts.inertial!==false)this.inertialParticles(s);this.selected(opts);this.probe(opts.probe);
+      if(opts.interfaceLine!==false)this.interfaceContour(s);if(opts.inertial!==false)this.inertialParticles(s);this.selected(opts);this.probe(opts.probe);
       c.restore();
       c.strokeStyle='#64827d';c.lineWidth=1;c.strokeRect(p.x+.5,p.y+.5,Math.max(0,p.w-1),Math.max(0,p.h-1));
       return stats;

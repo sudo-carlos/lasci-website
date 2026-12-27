@@ -4,7 +4,7 @@ importScripts('cfd-studio-solver.js');
 let simulation=null,revision=0;
 function sendSnapshot(kind,snapshot){
   if(!snapshot)throw new Error('Solver returned no snapshot');
-  const fields=['u','v','p','omega','mask','temperature','particles'];
+  const fields=['u','v','p','omega','mask','temperature','particles','liquid'];
   const buffers=[...new Set(fields.map(key=>snapshot[key]?.buffer).filter(buffer=>buffer instanceof ArrayBuffer))];
   self.postMessage({type:kind,revision,snapshot},buffers);
 }
@@ -13,7 +13,7 @@ self.onmessage=event=>{
  try{
   if(message.type==='init'){
    revision=message.revision;
-   simulation=CFDStudioSolver.create(message.config);
+   if(message.config?.vof){if(typeof CFDStudioInterfaceSolver==='undefined')importScripts('cfd-studio-interface-solver.js');simulation=CFDStudioInterfaceSolver.create(message.config);}else simulation=CFDStudioSolver.create(message.config);
    sendSnapshot('ready',simulation.snapshot());
   }else if(message.type==='step'&&simulation&&message.revision===revision){
    const count=Math.max(1,Math.min(24,Math.trunc(message.count)||1));
