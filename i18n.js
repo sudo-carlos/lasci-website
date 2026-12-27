@@ -36,7 +36,7 @@ function detect({param=null,manual=null,legacy=null,timezone='',languages=[]}={}
 }
 let active='en',initial='en',source='fallback',manual=false,sequence=0;const cache=new Map(),missing=new Set(),requests=new Map(),numberFormats=new Map(),decimalMarks=new Map();
 const KEY='lasci-locale-choice-v2';
-let siteRoot=null;
+let siteRoot=null,assetVersion=null;
 function loadDictionary(target){
  if(cache.has(target))return Promise.resolve(cache.get(target));
  if(requests.has(target))return requests.get(target);
@@ -44,7 +44,8 @@ function loadDictionary(target){
  const task=(async()=>{
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
   try{
-   const response=await win.fetch(new URL('locales/'+target+'.json',siteRoot).href,{signal:controller.signal});
+   const dictionaryURL=new URL('locales/'+target+'.json',siteRoot);if(assetVersion)dictionaryURL.searchParams.set('v',assetVersion);
+   const response=await win.fetch(dictionaryURL.href,{signal:controller.signal});
    if(!response.ok)throw Error('locale HTTP '+response.status);
    const dict=await response.json();
    if(!dict||typeof dict!=='object'||Array.isArray(dict))throw Error('bad locale');
@@ -56,7 +57,7 @@ function loadDictionary(target){
  return task;
 }
 if(win){
- try{const sc=win.document.currentScript;siteRoot=new URL('.',sc.src);const url=new URL(win.location.href);let stored,legacy;try{stored=win.localStorage.getItem(KEY);legacy=win.localStorage.getItem('lasci-language');}catch{}
+ try{const sc=win.document.currentScript;siteRoot=new URL('.',sc.src);assetVersion=new URL(sc.src).searchParams.get('v');const url=new URL(win.location.href);let stored,legacy;try{stored=win.localStorage.getItem(KEY);legacy=win.localStorage.getItem('lasci-language');}catch{}
  const routeLocale=normalize(win.document.documentElement.dataset.siteLocale);const selection=detect({param:routeLocale||url.searchParams.get('lang'),manual:stored,legacy,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,languages:win.navigator.languages||[win.navigator.language]});initial=selection.lang;source=selection.source;manual=source==='manual'||source==='url'||source==='legacy';
  active=initial;
  win.document.documentElement.lang=LANGS[initial].tag;

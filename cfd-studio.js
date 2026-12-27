@@ -52,7 +52,7 @@ const val=id=>Number($(id)?.value),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const fmt=(x,n=4)=>Number.isFinite(x)?I.formatNumber(x,{maximumSignificantDigits:n}):'—';
 const exp=x=>Number.isFinite(x)?(x===0?'0':x.toExponential(2).replace('.',I.decimalMark())):'—';
 const allControls=['studioShape','studioShapeWidth','studioShapeHeight','studioShapeX','studioShapeY','studioApplyShape','studioSelection','studioRemoveShape','studioClearShapes'];
-const WORKER_URL=new URL('cfd-studio-worker.js',document.baseURI).href;
+const WORKER_URL=new URL('cfd-studio-worker.js?v=4.1.1',document.baseURI).href;
 const configFields=['studioMesh','studioDensity','studioViscosity','studioInlet','studioInletProfile'];
 function isInterface(){return interfaceCases.has(caseId)}
 function domain(){return caseId==='droplet'?[.04,.04]:caseId==='cavity'?[1,1]:caseId==='bubble'?[1,2]:[2,1]}
