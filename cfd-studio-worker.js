@@ -1,6 +1,6 @@
 /* Browser worker: all numerical work stays away from the UI thread. */
 'use strict';
-importScripts('cfd-studio-solver.js?v=5.0.3');
+importScripts('cfd-studio-solver.js?v=5.2.1');
 let simulation=null,revision=0;
 function sendSnapshot(kind,snapshot){
   if(!snapshot)throw new Error('Solver returned no snapshot');
@@ -13,7 +13,7 @@ self.onmessage=event=>{
  try{
   if(message.type==='init'){
    revision=message.revision;simulation=null;
-   if(message.config?.vof){if(typeof CFDStudioPLIC==='undefined')importScripts('cfd-studio-plic.js?v=5.0.3');if(typeof CFDStudioInterfaceSolver==='undefined')importScripts('cfd-studio-interface-solver.js?v=5.0.3');simulation=CFDStudioInterfaceSolver.create(message.config);}else simulation=CFDStudioSolver.create(message.config);
+   if(message.config?.vof){if(typeof CFDStudioPLIC==='undefined')importScripts('cfd-studio-plic.js?v=5.2.1');if(typeof CFDStudioInterfaceSolver==='undefined')importScripts('cfd-studio-interface-solver.js?v=5.2.1');simulation=CFDStudioInterfaceSolver.create(message.config);}else simulation=CFDStudioSolver.create(message.config);
    sendSnapshot('ready',simulation.snapshot());
   }else if(message.type==='step'&&simulation&&message.revision===revision){
    const count=Math.max(1,Math.min(24,Math.trunc(message.count)||1));
