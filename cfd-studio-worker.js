@@ -1,0 +1,26 @@
+/* Browser worker: all numerical work stays away from the UI thread. */
+'use strict';
+importScripts('cfd-studio-solver.js');
+let simulation=null,revision=0;
+function sendSnapshot(kind,snapshot){
+  if(!snapshot)throw new Error('Solver returned no snapshot');
+  const fields=['u','v','p','omega','mask','temperature','particles'];
+  const buffers=[...new Set(fields.map(key=>snapshot[key]?.buffer).filter(buffer=>buffer instanceof ArrayBuffer))];
+  self.postMessage({type:kind,revision,snapshot},buffers);
+}
+self.onmessage=event=>{
+ const message=event.data||{};
+ try{
+  if(message.type==='init'){
+   revision=message.revision;
+   simulation=CFDStudioSolver.create(message.config);
+   sendSnapshot('ready',simulation.snapshot());
+  }else if(message.type==='step'&&simulation&&message.revision===revision){
+   const count=Math.max(1,Math.min(24,Math.trunc(message.count)||1));
+   const next=simulation.step(count,Number.isFinite(message.endTime)?message.endTime:Infinity);
+   sendSnapshot('snapshot',next?.nx?next:simulation.snapshot());
+  }
+ }catch(error){
+  self.postMessage({type:'error',revision,message:String(error?.message||error)});
+ }
+};

@@ -195,3 +195,7 @@ html[data-i18n-pending] body{visibility:hidden}
     pointer-events: none;
   }
 }
+
+/* The computational studio is a separate destination alongside the virtual lab. */
+.topbar nav .nav-studio{color:#17605a;font-weight:750}
+@media(max-width:1490px){.topbar nav.open{max-height:min(72dvh,calc(100dvh - 100px));overflow-y:auto;overscroll-behavior:contain}}
