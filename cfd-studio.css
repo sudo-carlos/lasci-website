@@ -241,7 +241,7 @@
 .studio-model-button[aria-pressed=true]{background:#165d5b;color:#fff;box-shadow:0 2px 6px #1b423a21}
 .studio-model-button small{border:1px solid currentColor;border-radius:4px;font-size:11px;padding:3px 5px;letter-spacing:.035em}
 .studio-case-grid[hidden],.studio-vof-grid[hidden],.studio-advanced-grid[hidden],.studio-general-grid [hidden],.studio-phase-key[hidden],.studio-run-side [hidden],.studio-overlays [hidden],.studio-optional-hint[hidden]{display:none!important}
-.studio-vof-cases{grid-template-columns:repeat(3,minmax(0,1fr));max-width:100%;gap:12px}
+.studio-vof-cases{grid-template-columns:repeat(4,minmax(0,1fr));max-width:100%;gap:12px}
 .studio-vof-cases .studio-case-card svg{max-height:148px;aspect-ratio:100/56;width:100%}
 .vof-liquid{fill:#2d91b7;stroke:#b9e5e1;stroke-width:.9}
 .vof-gas{fill:#edf1df;stroke:#bfd6c9;stroke-width:.9}
@@ -262,8 +262,10 @@
 .studio-vof-method h3{font:600 clamp(22px,2.6vw,29px)/1.2 var(--serif);color:#214742;margin:0}
 .studio-vof-method p{font-size:14px;line-height:1.6;color:#49645b}
 .studio-vof-method math{display:block;font-size:clamp(14px,1.5vw,19px);overflow:auto;color:#234940;padding:5px}
-@media(max-width:820px){.studio-vof-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.studio-vof-grid fieldset:last-of-type{grid-column:1/-1}.studio-vof-cases{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:820px){.studio-vof-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.studio-vof-grid fieldset:last-of-type{grid-column:1/-1}.studio-vof-cases{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:580px){.studio-model-button{font-size:13px;padding:8px 5px}.studio-vof-grid{grid-template-columns:minmax(0,1fr)}.studio-vof-cases{grid-template-columns:repeat(2,minmax(0,1fr))}.studio-vof-grid fieldset:last-of-type{grid-column:1}.studio-vof-grid .studio-fieldset{padding-top:10px}.studio-vof-note{padding:10px 12px}.studio-general-grid[data-vof=true]{padding:13px}}
 .studio-vof-method math{margin-block:17px}
 .studio-validation-table h5{font-size:14px;margin:12px 0 8px;color:#285850}
 @media(min-width:581px){.studio-select-field{flex-basis:275px}}
+
+#studioCapillarySettings[hidden],#studioCapillaryMetrics[hidden]{display:none!important}.studio-capillary-metrics{border-top:1px solid var(--line,#d9e2df);padding-top:14px;margin-top:14px}.studio-capillary-metrics h4{margin:0 0 10px;font-size:15px}.studio-capillary-metrics .studio-metrics{margin-bottom:10px}
