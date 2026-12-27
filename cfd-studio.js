@@ -4,10 +4,10 @@
 const I=window.LaSCII18n,$=id=>document.getElementById(id),tr=(pt,en)=>I.t(pt,en);
 const canvas=$('studioCanvas');if(!canvas||!window.CFDStudioRender)return;
 const renderer=new CFDStudioRender.Renderer(canvas);
-const interfaceCases=new Set(['dam-break','bubble','stratified','droplet']);const supported=new Set(['channel','cavity','obstacle','step','free',...interfaceCases]);
+const interfaceCases=new Set(['dam-break','bubble','stratified','droplet','hysing1']);const supported=new Set(['channel','cavity','obstacle','step','free',...interfaceCases]);
 let worker=null,revision=0,snapshot=null,config=null,caseId='channel',obstacles=[],selected=-1,probe=null,drag=null;
 let running=false,busy=false,ready=false,failed=false,stepCount=1,sendAt=0,clock=0,paintFrame=0;
-let analysis=null,endTime=Infinity,lastThermalMode='off';
+let analysis=null,endTime=Infinity,lastThermalMode='off',oscHistory=[],hysHistory=[],savedVof=null;
 let phase='draft',messageKey='draftInitial',pendingScroll=false,activeStage='setup',visualVisible=false,lastUI=0,lastVisual=0,forcePaint=false;
 const phaseText=()=>({
  draft:tr('Não preparado','Not prepared'),
@@ -52,11 +52,11 @@ const val=id=>{const input=$(id);return input&&input.value.trim()!==''?Number(in
 const fmt=(x,n=4)=>Number.isFinite(x)?I.formatNumber(x,{maximumSignificantDigits:n}):'—';
 const exp=x=>Number.isFinite(x)?(x===0?'0':x.toExponential(2).replace('.',I.decimalMark())):'—';
 const allControls=['studioShape','studioShapeWidth','studioShapeHeight','studioShapeX','studioShapeY','studioApplyShape','studioSelection','studioRemoveShape','studioClearShapes'];
-const WORKER_URL=new URL('cfd-studio-worker.js?v=5.0.3',document.baseURI).href;
+const WORKER_URL=new URL('cfd-studio-worker.js?v=5.2.1',document.baseURI).href;
 const configFields=['studioMesh','studioDensity','studioViscosity','studioInlet','studioInletProfile'];
 function cfgTransport(){return $('studioVOFTransport')?.value||'algebraic'}
 function isInterface(){return interfaceCases.has(caseId)}
-function domain(){return caseId==='droplet'?[.04,.04]:caseId==='cavity'?[1,1]:caseId==='bubble'?[1,2]:[2,1]}
+function domain(){return caseId==='droplet'?[.04,.04]:caseId==='cavity'?[1,1]:(caseId==='bubble'||caseId==='hysing1')?[1,2]:[2,1]}
 function ownShapes(){return caseId==='obstacle'||caseId==='free'||caseId==='step';}
 function snapshotOptions(){
  return{field:$('studioField')?.value||'speed',vectors:!!$('studioVectors')?.checked,streamlines:!!$('studioStreamlines')?.checked,tracers:!!$('studioTracers')?.checked,inertial:!!$('studioInertial')?.checked,interfaceLine:!!$('studioInterfaceLine')?.checked,obstacles,selected,paused:!running,probe};
@@ -71,15 +71,15 @@ function geometrySketch(){
  if(o.shape==='circle')add('ellipse',{...a,cx,cy,rx:w/2,ry:h/2});else if(o.shape==='triangle')add('polygon',{...a,points:cx+','+(cy-h/2)+' '+(cx-w/2)+','+(cy+h/2)+' '+(cx+w/2)+','+(cy+h/2)});else add('rect',{...a,x:cx-w/2,y:cy-h/2,width:w,height:h});}
 }
 function buttons(){
- const vof=isInterface();canvas.dataset.editable=String(ownShapes());
- for(const [id,hidden] of Object.entries({studioSingleCases:vof,studioInterfaceCases:!vof,studioClassicFluid:vof,studioClassicBoundary:vof,studioClassicAdvanced:vof,studioOptionalHint:vof,studioVofSettings:!vof,studioVofWave:caseId!=='stratified',studioCapillarySettings:caseId!=='droplet',studioCapillaryMetrics:caseId!=='droplet',studioInterfaceDiagnostics:!vof,studioInterfaceOverlay:!vof,studioPhaseKey:!vof||$('studioField')?.value!=='liquid',studioReMetric:vof})){if($(id))$(id).hidden=hidden;}
+ const vof=isInterface(),hys=caseId==='hysing1';canvas.dataset.editable=String(ownShapes());
+ for(const [id,hidden] of Object.entries({studioSingleCases:vof,studioInterfaceCases:!vof,studioClassicFluid:vof,studioClassicBoundary:vof,studioClassicAdvanced:vof,studioOptionalHint:vof,studioVofSettings:!vof,studioVofWave:caseId!=='stratified',studioCapillarySettings:caseId!=='droplet',studioHysingSettings:!hys,studioHysingPanel:!hys,studioCapillaryMetrics:caseId!=='droplet',studioInterfaceDiagnostics:!vof,studioInterfaceOverlay:!vof,studioPhaseKey:!vof||$('studioField')?.value!=='liquid',studioReMetric:vof})){if($(id))$(id).hidden=hidden;}
  $('studioModeClassic')?.setAttribute('aria-pressed',String(!vof));$('studioModeInterface')?.setAttribute('aria-pressed',String(vof));$('studioGeneralGrid')?.setAttribute('data-vof',String(vof));
  const liquidField=$('studioField')?.querySelector('option[value=liquid]');if(liquidField){liquidField.disabled=!vof;if(liquidField.selected&&!vof)setVal('studioField','speed');}
- disable('studioGravity',caseId==='droplet');
- setText('studioVofFillLabel',caseId==='droplet'?tr('Diâmetro equivalente da gota (%)','Equivalent drop diameter (%)'):caseId==='bubble'?tr('Diâmetro da bolsa de gás (%)','Gas pocket diameter (%)'):tr('Altura inicial do líquido (%)','Initial liquid height (%)'));
- if($('studioVofFill')){$('studioVofFill').min=caseId==='droplet'?35:caseId==='bubble'?8:10;$('studioVofFill').max=caseId==='droplet'?65:caseId==='bubble'?40:90;}
- setText('studioVofCaseHint',!vof?'':caseId==='droplet'?tr('Tanque quadrado de 4 cm. Diâmetro relativo ao lado do tanque; gravidade nula. Deformação inicial preserva a área.','4 cm square tank. Diameter relative to the tank side; zero gravity. Initial deformation preserves area.'):caseId==='bubble'?tr('Percentual da menor dimensão do tanque. A bolsa de gás começa no interior do líquido.','Percentage of the smaller tank dimension. Gas pocket starts below the liquid surface.'):caseId==='dam-break'?tr('A coluna inicial ocupa 30% da largura do tanque.','The initial column occupies 30% of the tank width.'):tr('Zero produz uma superfície horizontal em repouso. Uma perturbação gera ondas.','Zero gives a horizontal surface at rest. A perturbation generates waves.'));
- if($('studioFrontMetric'))$('studioFrontMetric').hidden=caseId!=='dam-break';if($('studioCentroidMetric'))$('studioCentroidMetric').hidden=caseId!=='bubble';
+ disable('studioGravity',caseId==='droplet'||hys);for(const id of ['studioRhoL','studioRhoG','studioMuL','studioMuG','studioVofFill','studioVOFTransport'])disable(id,hys);if($('studioStopTime'))$('studioStopTime').max=hys?'3':'1000000000';
+ setText('studioVofFillLabel',caseId==='droplet'?tr('Diâmetro equivalente da gota (%)','Equivalent drop diameter (%)'):(caseId==='bubble'||hys)?tr('Diâmetro da bolsa de gás (%)','Gas pocket diameter (%)'):tr('Altura inicial do líquido (%)','Initial liquid height (%)'));
+ if($('studioVofFill')){$('studioVofFill').min=hys?50:caseId==='droplet'?35:caseId==='bubble'?8:10;$('studioVofFill').max=hys?50:caseId==='droplet'?65:caseId==='bubble'?40:90;}
+ setText('studioVofCaseHint',!vof||hys?'':caseId==='droplet'?tr('Tanque quadrado de 4 cm. Diâmetro relativo ao lado do tanque; gravidade nula. Deformação inicial preserva a área.','4 cm square tank. Diameter relative to the tank side; zero gravity. Initial deformation preserves area.'):caseId==='bubble'?tr('Percentual da menor dimensão do tanque. A bolsa de gás começa no interior do líquido.','Percentage of the smaller tank dimension. Gas pocket starts below the liquid surface.'):caseId==='dam-break'?tr('A coluna inicial ocupa 30% da largura do tanque.','The initial column occupies 30% of the tank width.'):tr('Zero produz uma superfície horizontal em repouso. Uma perturbação gera ondas.','Zero gives a horizontal surface at rest. A perturbation generates waves.'));
+ if($('studioFrontMetric'))$('studioFrontMetric').hidden=caseId!=='dam-break';if($('studioCentroidMetric'))$('studioCentroidMetric').hidden=caseId!=='bubble'&&!hys;
  setText('studioReNote',vof?tr('O escoamento gás–líquido usa projeção com massa específica variável. Acompanhe a conservação do líquido, limites de α, resíduo de pressão e divergência. Este modelo não possui fechamento de turbulência.','Gas–liquid flow uses a variable-density projection. Monitor liquid conservation, α bounds, pressure residual and divergence. This model has no turbulence closure.'):tr('O número de Reynolds é Re = UH/ν, com H igual à altura do domínio. A bancada limita Re a 200. Os indicadores não garantem, por si só, uma solução convergida.','The Reynolds number is Re = UH/ν, with H equal to the domain height. The bench limits Re to 200. These indicators alone do not guarantee a converged solution.'));
  disable('studioRun',!ready||running||busy||failed||snapshot?.time>=capillaryHorizon()-1e-12);
  disable('studioPause',!running);disable('studioStopTime',running||busy);
@@ -118,7 +118,7 @@ function buttons(){
 }
 function updateLabels(){setText('studioStatus',phaseText());setText('studioMessage',messages());buttons();}
 function updateDiagnostics(){
- const s=snapshot,c=config;
+ const s=snapshot,c=config;updateOscillation(s);updateHysing(s);
  if(c){const ref=c.ly;setText('studioRe',isInterface()?'—':fmt(c.U*ref/c.nu));setText('studioDomain',fmt(c.lx,3)+' × '+fmt(c.ly,3)+' m · '+c.nx+' × '+c.ny);}else{setText('studioRe','—');setText('studioDomain','—');}
  const solved=s&&s.step>0;const fields={studioTime:s?fmt(s.time,5):'—',studioIterations:s?fmt(s.step,8):'—',studioDt:solved?exp(s.dt):'—',studioCfl:solved?fmt(s.cfl):'—',studioResidual:solved?exp(s.pressureResidual):'—',studioPressureIterations:solved?fmt(s.pressureIterations,6):'—',studioDivergenceRms:solved?exp(s.divRms):'—',studioDivergenceMax:solved?exp(s.divMax):'—',studioMassImbalance:solved&&caseId!=='cavity'&&!isInterface()?(Math.abs(s.massImbalance)*100<.001?exp(Math.abs(s.massImbalance)*100):fmt(Math.abs(s.massImbalance)*100,4))+'%':'—'};
  for(const[id,value] of Object.entries(fields))setText(id,value);
@@ -150,7 +150,9 @@ function draw(force=true){
   if(forced||now-lastUI>=90){lastUI=now;updateDiagnostics();updateProbe();}
  });
 }
+function hysingConfig(meshIndex){const nx=[48,48,80][meshIndex]??48,ny=2*nx;return{caseId:'hysing1',nx,ny,lx:1,ly:2,rho:1000,nu:.01,U:Math.sqrt(1.96),obstacles:[],inlet:'uniform',vof:{rhoL:1000,rhoG:100,muL:10,muG:1,gravity:.98,sigma:24.5,fill:.5,perturbation:0,transport:'plic'}};}
 function readConfig(){
+ if(caseId==='hysing1')return hysingConfig($('studioMesh')?.selectedIndex);
  let mesh=($('studioMesh')?.value||'96x48').split('x').map(Number),nx=caseId==='bubble'?mesh[1]:(caseId==='cavity'||caseId==='droplet')?Math.min(mesh[0],128):mesh[0],ny=caseId==='bubble'?mesh[0]:(caseId==='cavity'||caseId==='droplet')?nx:mesh[1];
  if(![24,48,80,96,128,160].includes(nx)||![24,48,80,96,128,160].includes(ny))throw Error('mesh');
  if(isInterface()){
@@ -182,7 +184,7 @@ function handleWorker(event){
  const oldPhase=phase,oldStep=snapshot?.step??0;busy=false;
  if(msg.type==='error'){ready=false;failed=true;running=false;phase='invalid';messageKey='geometry';pendingScroll=false;updateLabels();console.warn('CFD Studio solver:',msg.message);return}
  if(msg.type!=='ready'&&msg.type!=='snapshot')return;
- snapshot=msg.snapshot;ready=true;failed=snapshot.stable===false;
+ snapshot=msg.snapshot;sampleOsc(snapshot);sampleHysing(snapshot);ready=true;failed=snapshot.stable===false;
  if(failed){running=false;phase='unstable';messageKey=snapshot.reason==='capillary curvature coverage too low'?'capillaryGuard':'unstable';}
  else if(msg.type==='ready'){phase='ready';messageKey='prepared';}
  else if(snapshot.time>=capillaryHorizon()-1e-12){running=false;phase='paused';messageKey='capillaryHorizon';}
@@ -194,7 +196,7 @@ function handleWorker(event){
 }
 function markDirty(initial=false){
  running=false;busy=false;ready=false;failed=false;stopTimer();pendingScroll=false;
- if(worker){worker.terminate();worker=null;}snapshot=null;probe=null;endTime=Infinity;drag=null;analysis?.reset();revision++;
+ if(worker){worker.terminate();worker=null;}snapshot=null;oscHistory=[];hysHistory=[];probe=null;endTime=Infinity;drag=null;analysis?.reset();revision++;
  phase='draft';messageKey=initial?'draftInitial':'draftChanged';
  try{config=readConfig()}catch(error){config=null;phase='invalid';messageKey=error?.message==='vof'?'vofInvalid':error?.message==='physics'?'physicsInvalid':'invalid';}
  stage('setup');geometrySketch();updateDiagnostics();draw();updateLabels();
@@ -206,7 +208,7 @@ function prepare(){
 function resetSimulation(reason='reset'){
  running=false;busy=false;ready=false;failed=false;stopTimer();
  if(worker){worker.terminate();worker=null;}
- snapshot=null;probe=null;endTime=Infinity;analysis?.reset();revision++;phase='initializing';messageKey=reason;
+ snapshot=null;oscHistory=[];hysHistory=[];probe=null;endTime=Infinity;analysis?.reset();revision++;phase='initializing';messageKey=reason;
  try{config=readConfig();}
  catch(error){config=null;phase='invalid';messageKey=error?.message==='vof'?'vofInvalid':error?.message==='physics'?'physicsInvalid':'invalid';pendingScroll=false;failed=true;draw();updateLabels();return;}
  updateDiagnostics();draw();updateLabels();
@@ -219,7 +221,49 @@ function resetSimulation(reason='reset'){
   busy=true;worker.postMessage({type:'init',revision,config});updateLabels();
  }catch{if(worker){worker.terminate();worker=null;}phase='error';messageKey='unavailable';failed=true;busy=false;pendingScroll=false;updateLabels();}
 }
-function capillaryHorizon(){return config?.caseId==='droplet'?(config.vof.deformation>0?.05:.2):Infinity}
+// Keep the UI horizon identical to the strictly gated solver benchmark.
+function oscEligible(c){const v=c?.vof;return c?.caseId==='droplet'&&c.lx===.04&&c.ly===.04&&c.nx===c.ny&&[48,96,128].includes(c.nx)&&v?.transport==='plic'&&v.rhoL===998.2&&v.rhoG===1.204&&v.muL===.001002&&v.muG===.0000181&&v.gravity===0&&v.sigma===.072&&v.fill===.5&&v.deformation===.05;}
+function capillaryHorizon(){return config?.caseId==='hysing1'?3:config?.caseId==='droplet'?(snapshot?.interfaceStats?.oscillation?.horizonS??(oscEligible(config)?.35:config.vof.deformation>0?.05:.2)):Infinity}
+function loadOscBenchmark(){if(caseId!=='droplet')return;for(const [id,value] of Object.entries({studioRhoL:998.2,studioRhoG:1.204,studioMuL:.001002,studioMuG:.0000181,studioGravity:0,studioSigma:.072,studioVofFill:50,studioDeformation:5,studioVOFTransport:'plic',studioMesh:'48x24',studioStopTime:.35,studioField:'liquid'}))setVal(id,value);markDirty();}
+function sampleOsc(s){const o=s?.interfaceStats?.oscillation;if(!o?.benchmarkEligible||!Number.isFinite(o.quadrupole)||!(o.initialQuadrupole>0))return;const prior=oscHistory.at(-1);if(prior&&s.time<=prior.t)return;oscHistory.push({t:s.time,q:o.quadrupole,q0:o.initialQuadrupole});if(oscHistory.length>2048)oscHistory=oscHistory.filter((_,i,a)=>i%2===0||i===a.length-1);}
+function updateOscillation(s){
+ const o=s?.interfaceStats?.oscillation,eligible=oscEligible(config);if($('studioOscillationPanel'))$('studioOscillationPanel').hidden=!eligible;
+ const has=o?.benchmarkEligible&&o.initialQuadrupole>0;
+ const fields={studioOscFrequencyRef:has?fmt(o.referenceFrequencyHz,6):'—',studioOscFrequency:has?fmt(o.measuredFrequencyHz,6):'—',studioOscPeriod:has?fmt(o.measuredPeriodS,6):'—',studioOscError:has&&Number.isFinite(o.measuredFrequencyHz)?fmt(Math.abs(o.measuredFrequencyHz/o.referenceFrequencyHz-1)*100,4)+'%':'—',studioOscDecay:has?fmt(o.effectiveDamping,5):'—',studioOscQ:has?fmt(o.quadrupole/o.initialQuadrupole,5):'—'};
+ for(const [id,v] of Object.entries(fields))setText(id,v);
+ for(const [id,t] of [['studioOscTick1',.1],['studioOscTick2',.2],['studioOscTick3',.3],['studioOscTick4',.35]])setText(id,fmt(t,2));
+ const line=$('studioOscComputed'),ref=$('studioOscReference'),point=$('studioOscPoint');
+ const xy=(t,q)=>[43+303*t/.35,98-71*q],path=pts=>pts.map(([x,y],i)=>(i?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)).join(' ');
+ if(!has){line?.removeAttribute('d');ref?.removeAttribute('d');if(point)point.style.display='none';disable('studioOscExport',true);return;}
+ const measured=oscHistory.map(v=>xy(v.t,v.q/v.q0)),reference=Array.from({length:141},(_,i)=>{const t=.35*i/140;return xy(t,Math.cos(2*Math.PI*o.referenceFrequencyHz*t));});
+ line?.setAttribute('d',path(measured));ref?.setAttribute('d',path(reference));
+ if(point&&measured.length){const [x,y]=measured.at(-1);point.removeAttribute('hidden');point.style.display='';point.setAttribute('cx',x);point.setAttribute('cy',y);}disable('studioOscExport',oscHistory.length<2);
+}
+function exportOscillation(){const o=snapshot?.interfaceStats?.oscillation;if(!o?.benchmarkEligible||oscHistory.length<2)return;const csv=['time_s,quadrupole,normalized_quadrupole,inviscid_reference',...oscHistory.map(v=>[v.t,v.q,v.q/v.q0,Math.cos(2*Math.PI*o.referenceFrequencyHz*v.t)].join(','))].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'})),a=document.createElement('a');a.href=url;a.download='lasci-capillary-oscillation.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+
+// Published case-1 target samples from Hysing et al. Table XII (three finest solutions).
+let hysTP2D=null,hysRefRequest=null,hysRefFailed=false;
+const hysRefs={Y:[[3,1.0813],[3,1.0799],[3,1.0817]],V:[[.9213,.2417],[.9313,.2421],[.9239,.2417]],C:[[1.9041,.9013],[1.875,.9011],[1.9,.9013]]};
+function sampleHysing(s){const h=s?.interfaceStats?.hysing;if(!h)return;const prior=hysHistory.at(-1);if(prior&&s.time<=prior.t)return;const row={t:s.time,Y:h.centroidY,V:h.meanRiseVelocity,C:h.circularity,area:s.interfaceStats.gasVolume};if(![row.t,row.Y,row.V,row.C,row.area].every(Number.isFinite))return;hysHistory.push(row);if(hysHistory.length>2048)hysHistory=hysHistory.filter((_,i,a)=>i%2===0||i===a.length-1);}
+function loadHysingReference(){if(hysRefRequest)return;const url=new URL('hysing1-reference-tp2d.csv?v=5.2.1',document.baseURI);
+ hysRefRequest=fetch(url).then(r=>{if(!r.ok)throw Error('reference response');return r.text()}).then(text=>{const rows=text.trim().split(/\r?\n/).slice(1).map(line=>line.split(',').map(Number));if(rows.length!==121||rows.some((r,i)=>r.length!==5||!r.every(Number.isFinite)||Math.abs(r[0]-.025*i)>1e-8))throw Error('reference data');hysTP2D=rows.map(([t,area,C,Y,V])=>({t,Y,V,C,area}));if(caseId==='hysing1')updateHysing(snapshot);}).catch(()=>{hysRefFailed=true;if(caseId==='hysing1')updateHysing(snapshot);});}
+function updateHysing(s){
+ const active=caseId==='hysing1',h=s?.interfaceStats?.hysing;if($('studioHysingPanel'))$('studioHysingPanel').hidden=!active;if(!active)return;loadHysingReference();if($('studioHysingRefError'))$('studioHysingRefError').hidden=!hysRefFailed;
+ const f=s?.interfaceStats;
+ const done=!!h&&s?.stable&&s.time>=3-1e-10;
+ const vals={studioHysingCentroid:h?.centroidY,studioHysingRise:h?.meanRiseVelocity,studioHysingCircularity:h?.circularity,studioHysingArea:f?.gasVolume,studioHysingMaxV:h?.maxRiseVelocity,studioHysingMinC:h?.minCircularity,studioHysingFinalY:done?(h.finalCentroidY??h.centroidY):null,studioHysingFinalV:done?h.maxRiseVelocity:null,studioHysingFinalC:done?h.minCircularity:null};
+ for(const [id,v] of Object.entries(vals))setText(id,fmt(v,6));setText('studioHysingGasError',Number.isFinite(h?.gasVolumeError)?exp(100*h.gasVolumeError)+'%':'—');setText('studioHysingHF',Number.isFinite(h?.hfCoverage)?fmt(100*h.hfCoverage,4)+'%':'—');
+ for(const [key,range] of Object.entries({Y:[.4,1.2],V:[0,.28],C:[.85,1.02]})){
+  let lo=range[0],hi=range[1];for(const p of hysHistory){if(p[key]<lo)lo=p[key]-.01;if(p[key]>hi)hi=p[key]+.01;}
+  const xy=(t,q)=>[55+249*t/3,159-145*(q-lo)/(hi-lo)],points=hysHistory.map(p=>xy(p.t,p[key]));
+  const path=pts=>pts.map(([x,y],i)=>(i?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)).join(' ');
+  $('studioHysing'+key+'Curve')?.setAttribute('d',path(points));$('studioHysing'+key+'ReferenceCurve')?.setAttribute('d',path((hysTP2D||[]).map(v=>xy(v.t,v[key]))));
+  for(const [key2,v] of [['YMax',hi],['YMid',(lo+hi)/2],['YMin',lo]])setText('studioHysing'+key+key2,fmt(v,3));
+  const ref=$('studioHysing'+key+'Ref')?.children||[];hysRefs[key].forEach(([t,q],i)=>{const [x,y]=xy(t,q);ref[i]?.setAttribute('cx',x);ref[i]?.setAttribute('cy',y)});
+ }
+ disable('studioHysingExport',hysHistory.length<2);
+}
+function exportHysing(){if(caseId!=='hysing1'||hysHistory.length<2)return;const csv=['time_s,centroid_y_m,mean_rise_velocity_m_s,circularity,bubble_area_m2',...hysHistory.map(p=>[p.t,p.Y,p.V,p.C,p.area].join(','))].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'})),a=document.createElement('a');a.href=url;a.download='lasci-hysing-I.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 function requestStep(count){
  if(!worker||!ready||busy||failed||snapshot?.time>=capillaryHorizon()-1e-12)return;
  busy=true;sendAt=performance.now();
@@ -235,11 +279,11 @@ function getPresetShapes(id){
  return[];
 }
 function preset(id,initial=false){
- const previous=caseId;caseId=supported.has(id)?id:'channel';const wasInterface=interfaceCases.has(previous),vof=isInterface();if(caseId!=='cavity'&&$('studioThermalMode')?.value==='natural'){setVal('studioThermalMode','off');lastThermalMode='off';}
+ const previous=caseId;const vofIds=['studioRhoL','studioRhoG','studioMuL','studioMuG','studioGravity','studioSigma','studioVOFTransport'];if(id==='hysing1'&&previous!=='hysing1')savedVof=Object.fromEntries(vofIds.map(k=>[k,$(k)?.value]));if(previous==='hysing1'&&id!=='hysing1'){for(const[k,v]of Object.entries(savedVof||{studioRhoL:998.2,studioRhoG:1.204,studioMuL:.001002,studioMuG:.0000181,studioGravity:9.81,studioSigma:.072,studioVOFTransport:'algebraic'}))setVal(k,v);savedVof=null;setVal('studioStopTime','');}caseId=supported.has(id)?id:'channel';const wasInterface=interfaceCases.has(previous),vof=isInterface();if(caseId!=='cavity'&&$('studioThermalMode')?.value==='natural'){setVal('studioThermalMode','off');lastThermalMode='off';}
  setVal('studioPreset',caseId);obstacles=getPresetShapes(caseId);selected=obstacles.length?0:-1;
  setVal('studioBoundary',caseId==='cavity'||vof?'cavity':'inlet-outlet');
  if(vof){setVal('studioThermalMode','off');lastThermalMode='off';if($('studioParticles'))$('studioParticles').checked=false;setVal('studioField','liquid');if(!initial||!wasInterface){setVal('studioMesh','48x24');setVal('studioVofFill',caseId==='bubble'?25:caseId==='dam-break'?60:50);setVal('studioVofPerturbation',0);}}else if(wasInterface)setVal('studioField','speed');
- if(caseId==='droplet'){setVal('studioGravity',0);setVal('studioSigma',.072);setVal('studioDeformation',0);setVal('studioStopTime',.2)}else if(previous==='droplet'){setVal('studioGravity',9.81);setVal('studioStopTime','')}
+ if(caseId==='hysing1'){for(const[k,v] of Object.entries({studioRhoL:1000,studioRhoG:100,studioMuL:10,studioMuG:1,studioGravity:.98,studioSigma:24.5,studioVofFill:50,studioVOFTransport:'plic',studioStopTime:3,studioMesh:'96x48'}))setVal(k,v);}else if(caseId==='droplet'){setVal('studioGravity',0);setVal('studioSigma',.072);setVal('studioDeformation',0);setVal('studioStopTime',.2)}else if(previous==='droplet'){setVal('studioGravity',9.81);setVal('studioStopTime','')}
  updateMeshOptions();
  if(!initial&&!vof){
   setVal('studioDensity',1);setVal('studioInlet',1);
@@ -257,7 +301,7 @@ function normalizedShape(s){
  return{shape,x,y,w,h};
 }
 function updateMeshOptions(){
- const options=$('studioMesh')?.options;if(!options)return;
+ const options=$('studioMesh')?.options;if(!options)return;options[0].hidden=caseId==='hysing1';options[0].disabled=caseId==='hysing1';if(caseId==='hysing1'&&$('studioMesh').selectedIndex===0)$('studioMesh').selectedIndex=1;
  const translations=[
   ['48 × 24 · Rápida','48 × 24 · Fast','48 × 24','48 × 48'],
   ['96 × 48 · Intermediária','96 × 48 · Medium','96 × 48','96 × 96'],
@@ -265,7 +309,7 @@ function updateMeshOptions(){
  ];
  for(let i=0;i<translations.length;i++){
   const [pt,en,old,closed]=translations[i];const label=tr(pt,en);
-  if(options[i])options[i].textContent=caseId==='bubble'?label.replace(old,['24 × 48','48 × 96','80 × 160'][i]):(caseId==='cavity'||caseId==='droplet')?label.replace(old,closed):label;
+  if(options[i])options[i].textContent=(caseId==='bubble'||caseId==='hysing1')?label.replace(old,['24 × 48','48 × 96','80 × 160'][i]):(caseId==='cavity'||caseId==='droplet')?label.replace(old,closed):label;
  }
 }
 function redrawShapeControls(){
@@ -320,10 +364,10 @@ function exportFile(format){
  const url=URL.createObjectURL(new Blob([result],{type})),a=document.createElement('a');a.href=url;a.download='lasci-cfd-'+caseId+'-'+s.step+'.'+format;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
 const bind=(id,fn,event='click')=>$(id)?.addEventListener(event,fn);
-bind('studioPrepare',prepare);bind('studioRun',run);bind('studioPause',()=>pause());bind('studioStep',()=>{phase='paused';messageKey='paused';requestStep(1);updateLabels();});bind('studioReset',()=>resetSimulation('reset'));
+bind('studioHysingExport',exportHysing);bind('studioOscPreset',loadOscBenchmark);bind('studioOscExport',exportOscillation);bind('studioPrepare',prepare);bind('studioRun',run);bind('studioPause',()=>pause());bind('studioStep',()=>{phase='paused';messageKey='paused';requestStep(1);updateLabels();});bind('studioReset',()=>resetSimulation('reset'));
 bind('studioPreset',()=>preset($('studioPreset').value),'change');
  bind('studioModeClassic',()=>{if(isInterface())preset('channel');});bind('studioModeInterface',()=>{if(!isInterface())preset('dam-break');});
- for(const id of ['studioRhoL','studioRhoG','studioMuL','studioMuG','studioGravity','studioVofFill','studioVofPerturbation','studioSigma','studioDeformation','studioVOFTransport'])bind(id,()=>{if(id==='studioDeformation'&&caseId==='droplet')setVal('studioStopTime',val(id)>0?.05:.2);markDirty()},'change');
+ for(const id of ['studioRhoL','studioRhoG','studioMuL','studioMuG','studioGravity','studioVofFill','studioVofPerturbation','studioSigma','studioDeformation','studioVOFTransport'])bind(id,()=>{markDirty();if(caseId==='droplet'&&config)setVal('studioStopTime',capillaryHorizon());},'change');
 for(const b of document.querySelectorAll('[data-studio-case]'))b.addEventListener('click',()=>{if(b.dataset.studioCase!==caseId)preset(b.dataset.studioCase);});
 for(const link of document.querySelectorAll('.studio-workspace a[data-local-route]')){const target={ '#studioSetup':'setup','#studioExecution':'run','#studioAnalysis':'analysis'}[link.dataset.localRoute];if(target)link.addEventListener('click',()=>{if(target==='setup'&&running)pause();stage(target);});}
  if(typeof IntersectionObserver==='function'){const sectionObserver=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){const key={studioSetup:'setup',studioExecution:'run',studioAnalysis:'analysis'}[e.target.id];if(key)stage(key)}},{rootMargin:'-15% 0px -72% 0px'});for(const id of ['studioSetup','studioExecution','studioAnalysis'])sectionObserver.observe($(id));}
@@ -340,11 +384,11 @@ bind('studioThermalMode',()=>{const mode=$('studioThermalMode').value;if(mode===
 analysis=window.CFDStudioAnalysis?.create({getState:()=>({snapshot,config,probe,running,busy,ready}),loadConfig:c=>{
  pause();setVal('studioStopTime','');caseId=c.caseId;setVal('studioPreset',caseId);obstacles=c.obstacles.map(o=>({...o}));selected=obstacles.length?0:-1;
  setVal('studioBoundary',caseId==='cavity'||isInterface()?'cavity':'inlet-outlet');
- setVal('studioMesh',caseId==='bubble'?(c.nx===24?'48x24':c.nx===48?'96x48':'160x80'):c.nx===48?'48x24':c.nx===96?'96x48':'160x80');setVal('studioDensity',c.rho);setVal('studioViscosity',c.nu);setVal('studioInlet',c.U);setVal('studioInletProfile',c.inlet);
- setVal('studioThermalMode',c.thermal?.mode||'off');setVal('studioField',c.vof?'liquid':c.thermal?'temperature':'speed');if(c.vof){for(const [id,key] of Object.entries({studioRhoL:'rhoL',studioRhoG:'rhoG',studioMuL:'muL',studioMuG:'muG',studioGravity:'gravity'}))setVal(id,c.vof[key]);setVal('studioVofFill',+(100*c.vof.fill).toPrecision(12));setVal('studioVofPerturbation',+(100*c.vof.perturbation).toPrecision(12));setVal('studioVOFTransport',c.vof.transport||'algebraic');setVal('studioSigma',c.vof.sigma);setVal('studioDeformation',100*(c.vof.deformation||0));setVal('studioStopTime',caseId==='droplet'?(c.vof.deformation>0?.05:.2):'');}lastThermalMode=c.thermal?.mode||'off';if(c.thermal){setVal('studioAlpha',c.thermal.alpha);setVal('studioCold',c.thermal.cold);setVal('studioHot',c.thermal.hot);setVal('studioRayleigh',+(c.thermal.beta*9.81*(c.thermal.hot-c.thermal.cold)*c.ly**3/(c.nu*c.thermal.alpha)).toPrecision(12));}
+ setVal('studioMesh',(caseId==='bubble'||caseId==='hysing1')?(c.nx===24?'48x24':c.nx===48?'96x48':'160x80'):c.nx===48?'48x24':c.nx===96?'96x48':'160x80');setVal('studioDensity',c.rho);setVal('studioViscosity',c.nu);setVal('studioInlet',c.U);setVal('studioInletProfile',c.inlet);
+ setVal('studioThermalMode',c.thermal?.mode||'off');setVal('studioField',c.vof?'liquid':c.thermal?'temperature':'speed');if(c.vof){for(const [id,key] of Object.entries({studioRhoL:'rhoL',studioRhoG:'rhoG',studioMuL:'muL',studioMuG:'muG',studioGravity:'gravity'}))setVal(id,c.vof[key]);setVal('studioVofFill',+(100*c.vof.fill).toPrecision(12));setVal('studioVofPerturbation',+(100*c.vof.perturbation).toPrecision(12));setVal('studioVOFTransport',c.vof.transport||'algebraic');setVal('studioSigma',c.vof.sigma);setVal('studioDeformation',100*(c.vof.deformation||0));setVal('studioStopTime',caseId==='hysing1'?3:caseId==='droplet'?(c.vof.deformation>0?.05:.2):'');}lastThermalMode=c.thermal?.mode||'off';if(c.thermal){setVal('studioAlpha',c.thermal.alpha);setVal('studioCold',c.thermal.cold);setVal('studioHot',c.thermal.hot);setVal('studioRayleigh',+(c.thermal.beta*9.81*(c.thermal.hot-c.thermal.cold)*c.ly**3/(c.nu*c.thermal.alpha)).toPrecision(12));}
  $('studioParticles').checked=!!c.particle;if(c.particle){setVal('studioParticleDiameter',c.particle.diameter*1e6);setVal('studioParticleDensity',c.particle.density);$('studioParticleGravity').checked=c.particle.gravity;}
  if($('studioAdvanced'))$('studioAdvanced').open=!!(c.thermal||c.particle);if($('studioGeometryPanel'))$('studioGeometryPanel').open=ownShapes();
- updateMeshOptions();redrawShapeControls();markDirty();
+ updateMeshOptions();redrawShapeControls();markDirty();if(caseId==='droplet'&&config)setVal('studioStopTime',capillaryHorizon());
 }});
 bind('studioExportCsv',()=>exportFile('csv'));bind('studioExportJson',()=>exportFile('json'));
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)pause(true);});
