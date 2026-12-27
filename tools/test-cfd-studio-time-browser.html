@@ -1,0 +1,52 @@
+<!DOCTYPE html><meta charset="utf-8"><title>CFD Studio duration regression</title><h1>CFD Studio duration regression</h1><p id="status">Starting</p><pre id="results"></pre><iframe id="f" style="height:900px;width:1440px" title="CFD Studio"></iframe><script>
+const f=document.querySelector('#f'),D=()=>f.contentDocument,W=()=>f.contentWindow,$=id=>D().getElementById(id),wait=ms=>new Promise(r=>setTimeout(r,ms)),until=async(fn,timeout=180000)=>{const end=performance.now()+timeout;while(!fn()){if(performance.now()>end)throw Error('timeout');await wait(25)}};
+const classic=['channel','cavity','obstacle','step','free','wind'],vof=['dam-break','bubble','stratified','droplet','hysing1','waves','interaction','rayleigh-taylor','kelvin-helmholtz','impact'],fixed=new Set(vof.slice(3));
+const r={cases:[],variants:[],locales:[],errors:[],wind:null,continuous:false};
+const show=()=>document.querySelector('#results').textContent=JSON.stringify(r,null,2);
+const check=(v,msg)=>{if(!v)throw Error(msg)};
+const get=()=>{let s=$('studioStatus'),t=$('studioStopTime');return {state:s.dataset.state,reason:s.dataset.stopReason,time:+$('studioTime').dataset.seconds,limit:+t.max,value:t.value,hint:$('studioTimeHint').textContent,invalid:t.getAttribute('aria-invalid'),runDisabled:$('studioRun').disabled,stepDisabled:$('studioStep').disabled,message:$('studioMessage').textContent,missing:W().LaSCII18n.missing}};
+const click=id=>$(id).click(),input=v=>{$('studioStopTime').value=String(v);$('studioStopTime').dispatchEvent(new (W().Event)('input',{bubbles:true}));};
+const change=(id,value)=>{$(id).value=String(value);$(id).dispatchEvent(new (W().Event)('change',{bubbles:true}));};
+async function load(locale){await new Promise(resolve=>{f.onload=resolve;f.src='/'+locale+'/cfd-studio.html?durationqa='+Date.now()});await until(()=>W().LaSCII18n?.lang===locale&&$('studioPrepare')&&!$('studioPrepare').disabled);await until(()=>W().LaSCII18n.missing.length===0,15000);await wait(150);}
+async function choose(id,variant){
+ const switcher=$(vof.includes(id)?'studioModeInterface':'studioModeClassic');if(switcher.getAttribute('aria-pressed')!=='true')switcher.click();
+ D().querySelector('[data-studio-case="'+id+'"]').click();
+ const mesh=$('studioMesh');mesh.selectedIndex=0;mesh.dispatchEvent(new (W().Event)('change',{bubbles:true}));
+ if(variant)change(...variant);
+ check(!$('studioPrepare').disabled,id+' setup');click('studioPrepare');await until(()=>get().state==='ready');
+}
+async function run(target,reason='target'){
+ input(target);click('studioRun');await until(()=>['paused','unstable','invalid','error'].includes(get().state));const s=get();
+ check(s.state==='paused'&&s.reason===reason,JSON.stringify(s));if(target!==''&&reason==='target')check(Math.abs(s.time-Number(target))<1e-9,JSON.stringify(s));return s;
+}
+async function one(id){
+ await choose(id);const limit=get().limit;check((limit<1e9)===fixed.has(id),id+' case limit '+limit);
+ const a=fixed.has(id)?Math.min(.002,limit/8):.05,b=fixed.has(id)?Math.min(.004,limit/4):.21;
+ const first=await run(a),second=await run(b);check(second.time>first.time,id+' continuation');
+ input(a);click('studioRun');let s=get();check(s.reason==='targetInvalid'&&s.time===second.time,id+' earlier target');
+ if(fixed.has(id)){
+  input(limit*2);click('studioRun');s=get();check(s.reason==='targetAboveLimit'&&s.time===second.time&&s.invalid==='true',id+' maximum rejection '+JSON.stringify(s));click('studioStep');check(get().reason==='targetAboveLimit',id+' step rejection');
+  input('');click('studioRun');await until(()=>['paused','unstable','invalid','error'].includes(get().state));const end=get();
+  check(end.state==='paused'&&['capillaryHorizon','interactionGuard'].includes(end.reason),id+' '+JSON.stringify(end));check(end.time<=limit+1e-9&&end.runDisabled&&end.stepDisabled,id+' limit');
+  r.cases.push({id,first:first.time,extended:second.time,maximum:limit,actual:end.time,stop:end.reason});
+ }else{
+  input(b+.000001);click('studioStep');await until(()=>get().time>b);const end=get();check(Math.abs(end.time-(b+.000001))<1e-9,id+' step '+JSON.stringify(end));
+  r.cases.push({id,first:first.time,extended:second.time,manual:end.time});
+ }
+}
+(async()=>{
+ await load('pt');
+ for(const id of [...classic,...vof]){document.querySelector('#status').textContent=id;try{await one(id)}catch(e){r.errors.push(id+': '+e)}show();}
+ document.querySelector('#status').textContent='wind beyond recommendation';
+ try{await choose('wind');const recommended=+get().value,extended=await run(recommended+.1);check(extended.time>recommended,'wind extension');r.wind={recommended,actual:extended.time}}catch(e){r.errors.push('wind extension: '+e)}show();
+ try{await choose('channel');input('');click('studioRun');await until(()=>get().time>.25);click('studioPause');await until(()=>get().state==='paused');r.continuous=true}catch(e){r.errors.push('blank continuous '+e)}show();
+ for(const [id,variant] of [['droplet',['studioDeformation','5']],['waves',['studioWavePreset','gravity']],['waves',['studioWavePreset','capillary']],['interaction',['studioInteractionPreset','bubbles']],['rayleigh-taylor',['studioRTPreset','stabilized']],['kelvin-helmholtz',['studioKHPreset','gravity']],['impact',['studioImpactStage','post-contact']]]){
+  document.querySelector('#status').textContent=id+'/'+variant[1];
+  try{await choose(id,variant);const limit=get().limit;await run(Math.min(.001,limit/8));await run(Math.min(.002,limit/4));input(limit*2);click('studioRun');check(get().reason==='targetAboveLimit','variant max rejection');r.variants.push({id,variant:variant[1],limit,ok:true})}catch(e){r.errors.push(id+'/'+variant[1]+': '+e)}show();
+ }
+ for(const locale of ['pt','en','fr','es','de','zh','ja']){
+  document.querySelector('#status').textContent=locale;f.style.width='375px';try{await load(locale);await choose('channel');const a=await run(.02),b=await run(.06);check(b.time>a.time&&b.hint.length>0,'continuation');await choose('droplet');const info=get();input(info.limit*2);click('studioRun');const invalid=get();check(invalid.reason==='targetAboveLimit'&&invalid.missing.length===0&&invalid.invalid==='true','locale max rejection '+JSON.stringify(invalid));check(D().documentElement.scrollWidth<=D().documentElement.clientWidth+1,'page overflow');r.locales.push({locale,ok:true,hint:info.hint,warning:invalid.message});}catch(e){r.errors.push(locale+': '+e)}show();
+ }
+ document.querySelector('#status').textContent='DONE';f.remove();show();
+})().catch(e=>{r.errors.push(String(e));document.querySelector('#status').textContent='DONE';show()});
+</script>
