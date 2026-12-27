@@ -4,10 +4,10 @@
 const I=window.LaSCII18n,$=id=>document.getElementById(id),tr=(pt,en)=>I.t(pt,en);
 const canvas=$('studioCanvas');if(!canvas||!window.CFDStudioRender)return;
 const renderer=new CFDStudioRender.Renderer(canvas);
-const interfaceCases=new Set(['dam-break','bubble','stratified','droplet','hysing1','waves']);const supported=new Set(['channel','cavity','obstacle','step','free',...interfaceCases]);
+const interfaceCases=new Set(['dam-break','bubble','stratified','droplet','hysing1','waves','interaction']);const supported=new Set(['channel','cavity','obstacle','step','free',...interfaceCases]);
 let worker=null,revision=0,snapshot=null,config=null,caseId='channel',obstacles=[],selected=-1,probe=null,drag=null;
 let running=false,busy=false,ready=false,failed=false,stepCount=1,sendAt=0,clock=0,paintFrame=0;
-let analysis=null,endTime=Infinity,lastThermalMode='off',oscHistory=[],hysHistory=[],waveHistory=[],savedVof=null;
+let analysis=null,endTime=Infinity,lastThermalMode='off',oscHistory=[],hysHistory=[],waveHistory=[],interactionHistory=[],savedVof=null;
 let phase='draft',messageKey='draftInitial',pendingScroll=false,activeStage='setup',visualVisible=false,lastUI=0,lastVisual=0,forcePaint=false;
 const phaseText=()=>({
  draft:tr('Não preparado','Not prepared'),
@@ -38,6 +38,7 @@ const messages=()=>({
  editing:tr('Solte o obstáculo para aplicar a nova geometria e reiniciar o caso.','Release the obstacle to apply the new geometry and reset the case.'),
  limit:tr('É possível usar até oito obstáculos por caso.','Up to eight obstacles may be used per case.'),
  probe:tr('Sonda posicionada na célula selecionada.','Probe placed in the selected cell.'),
+ interactionGuard:tr('Cálculo encerrado no limite de resolução do filme; não ocorreu uma previsão de coalescência física.','Calculation stopped at the film resolution limit; physical coalescence has not been predicted.'),
  capillaryHorizon:tr('Limite de tempo deste caso atingido. Capture o resultado ou reinicie com outros parâmetros.','Case time limit reached. Capture the result or restart with other parameters.'),
  target:tr('Tempo final atingido. Capture o caso ou aumente o tempo para continuar.','End time reached. Capture the case or increase the time to continue.'),
  physicsInvalid:tr('Verifique as propriedades térmicas e das partículas. Na convecção natural: Ra ≤ 10000, βΔT ≤ 0,1 e Re de referência ≤ 200.','Check thermal and particle properties. For natural convection: Ra ≤ 10000, βΔT ≤ 0.1 and reference Re ≤ 200.'),
@@ -52,12 +53,12 @@ const val=id=>{const input=$(id);return input&&input.value.trim()!==''?Number(in
 const fmt=(x,n=4)=>Number.isFinite(x)?I.formatNumber(x,{maximumSignificantDigits:n}):'—';
 const exp=x=>Number.isFinite(x)?(x===0?'0':x.toExponential(2).replace('.',I.decimalMark())):'—';
 const allControls=['studioShape','studioShapeWidth','studioShapeHeight','studioShapeX','studioShapeY','studioApplyShape','studioSelection','studioRemoveShape','studioClearShapes'];
-const WORKER_URL=new URL('cfd-studio-worker.js?v=5.3.0',document.baseURI).href;
+const WORKER_URL=new URL('cfd-studio-worker.js?v=5.4.1',document.baseURI).href;
 const configFields=['studioMesh','studioDensity','studioViscosity','studioInlet','studioInletProfile'];
 function cfgTransport(){return $('studioVOFTransport')?.value||'algebraic'}
-function fixedBenchmark(id){return id==='hysing1'||id==='waves'}
+function fixedBenchmark(id){return id==='hysing1'||id==='waves'||id==='interaction'}
 function isInterface(){return interfaceCases.has(caseId)}
-function domain(){return caseId==='waves'?[.04,.02]:caseId==='droplet'?[.04,.04]:caseId==='cavity'?[1,1]:(caseId==='bubble'||caseId==='hysing1')?[1,2]:[2,1]}
+function domain(){return caseId==='interaction'?[.048,.024]:caseId==='waves'?[.04,.02]:caseId==='droplet'?[.04,.04]:caseId==='cavity'?[1,1]:(caseId==='bubble'||caseId==='hysing1')?[1,2]:[2,1]}
 function ownShapes(){return caseId==='obstacle'||caseId==='free'||caseId==='step';}
 function snapshotOptions(){
  return{field:$('studioField')?.value||'speed',vectors:!!$('studioVectors')?.checked,streamlines:!!$('studioStreamlines')?.checked,tracers:!!$('studioTracers')?.checked,inertial:!!$('studioInertial')?.checked,interfaceLine:!!$('studioInterfaceLine')?.checked,obstacles,selected,paused:!running,probe};
@@ -72,14 +73,15 @@ function geometrySketch(){
  if(o.shape==='circle')add('ellipse',{...a,cx,cy,rx:w/2,ry:h/2});else if(o.shape==='triangle')add('polygon',{...a,points:cx+','+(cy-h/2)+' '+(cx-w/2)+','+(cy+h/2)+' '+(cx+w/2)+','+(cy+h/2)});else add('rect',{...a,x:cx-w/2,y:cy-h/2,width:w,height:h});}
 }
 function buttons(){
- const vof=isInterface(),hys=caseId==='hysing1',wave=caseId==='waves';canvas.dataset.editable=String(ownShapes());
- for(const [id,hidden] of Object.entries({studioSingleCases:vof,studioInterfaceCases:!vof,studioClassicFluid:vof,studioClassicBoundary:vof,studioClassicAdvanced:vof,studioOptionalHint:vof,studioVofSettings:!vof,studioVofWave:caseId!=='stratified',studioCapillarySettings:caseId!=='droplet',studioHysingSettings:!hys,studioWaveSettings:!wave,studioWavePanel:!wave,studioHysingPanel:!hys,studioCapillaryMetrics:caseId!=='droplet',studioInterfaceDiagnostics:!vof,studioInterfaceOverlay:!vof,studioPhaseKey:!vof||$('studioField')?.value!=='liquid',studioReMetric:vof})){if($(id))$(id).hidden=hidden;}
+ const vof=isInterface(),hys=caseId==='hysing1',wave=caseId==='waves',interaction=caseId==='interaction';canvas.dataset.editable=String(ownShapes());
+ for(const [id,hidden] of Object.entries({studioSingleCases:vof,studioInterfaceCases:!vof,studioClassicFluid:vof,studioClassicBoundary:vof,studioClassicAdvanced:vof,studioOptionalHint:vof,studioVofSettings:!vof,studioVofWave:caseId!=='stratified',studioCapillarySettings:caseId!=='droplet',studioHysingSettings:!hys,studioWaveSettings:!wave,studioWavePanel:!wave,studioInteractionSettings:!interaction,studioInteractionPanel:!interaction,studioHysingPanel:!hys,studioCapillaryMetrics:caseId!=='droplet',studioInterfaceDiagnostics:!vof,studioInterfaceOverlay:!vof,studioPhaseKey:!vof||$('studioField')?.value!=='liquid',studioReMetric:vof})){if($(id))$(id).hidden=hidden;}
  $('studioModeClassic')?.setAttribute('aria-pressed',String(!vof));$('studioModeInterface')?.setAttribute('aria-pressed',String(vof));$('studioGeneralGrid')?.setAttribute('data-vof',String(vof));
  const liquidField=$('studioField')?.querySelector('option[value=liquid]');if(liquidField){liquidField.disabled=!vof;if(liquidField.selected&&!vof)setVal('studioField','speed');}
- disable('studioGravity',caseId==='droplet'||hys||wave);for(const id of ['studioRhoL','studioRhoG','studioMuL','studioMuG','studioVofFill','studioVOFTransport'])disable(id,hys||wave);if($('studioStopTime'))$('studioStopTime').max=hys?'3':wave?String(waveHorizon($('studioWavePreset')?.value)):'1000000000';
+ disable('studioGravity',caseId==='droplet'||hys||wave||interaction);for(const id of ['studioRhoL','studioRhoG','studioMuL','studioMuG','studioVofFill','studioVOFTransport'])disable(id,hys||wave||interaction);if($('studioStopTime'))$('studioStopTime').max=hys?'3':interaction?String(interactionHorizon()):wave?String(waveHorizon($('studioWavePreset')?.value)):'1000000000';
+ if($('studioVofFill')?.closest('label'))$('studioVofFill').closest('label').hidden=interaction;
  setText('studioVofFillLabel',caseId==='droplet'?tr('Diâmetro equivalente da gota (%)','Equivalent drop diameter (%)'):(caseId==='bubble'||hys)?tr('Diâmetro da bolsa de gás (%)','Gas pocket diameter (%)'):tr('Altura inicial do líquido (%)','Initial liquid height (%)'));
  if($('studioVofFill')){$('studioVofFill').min=hys?50:caseId==='droplet'?35:caseId==='bubble'?8:10;$('studioVofFill').max=hys?50:caseId==='droplet'?65:caseId==='bubble'?40:90;}
- setText('studioVofCaseHint',!vof||hys||wave?'':caseId==='droplet'?tr('Tanque quadrado de 4 cm. Diâmetro relativo ao lado do tanque; gravidade nula. Deformação inicial preserva a área.','4 cm square tank. Diameter relative to the tank side; zero gravity. Initial deformation preserves area.'):caseId==='bubble'?tr('Percentual da menor dimensão do tanque. A bolsa de gás começa no interior do líquido.','Percentage of the smaller tank dimension. Gas pocket starts below the liquid surface.'):caseId==='dam-break'?tr('A coluna inicial ocupa 30% da largura do tanque.','The initial column occupies 30% of the tank width.'):tr('Zero produz uma superfície horizontal em repouso. Uma perturbação gera ondas.','Zero gives a horizontal surface at rest. A perturbation generates waves.'));
+ setText('studioVofCaseHint',!vof||hys||wave||interaction?'':caseId==='droplet'?tr('Tanque quadrado de 4 cm. Diâmetro relativo ao lado do tanque; gravidade nula. Deformação inicial preserva a área.','4 cm square tank. Diameter relative to the tank side; zero gravity. Initial deformation preserves area.'):caseId==='bubble'?tr('Percentual da menor dimensão do tanque. A bolsa de gás começa no interior do líquido.','Percentage of the smaller tank dimension. Gas pocket starts below the liquid surface.'):caseId==='dam-break'?tr('A coluna inicial ocupa 30% da largura do tanque.','The initial column occupies 30% of the tank width.'):tr('Zero produz uma superfície horizontal em repouso. Uma perturbação gera ondas.','Zero gives a horizontal surface at rest. A perturbation generates waves.'));
  if($('studioFrontMetric'))$('studioFrontMetric').hidden=caseId!=='dam-break';if($('studioCentroidMetric'))$('studioCentroidMetric').hidden=caseId!=='bubble'&&!hys;
  setText('studioReNote',vof?tr('O escoamento gás–líquido usa projeção com massa específica variável. Acompanhe a conservação do líquido, limites de α, resíduo de pressão e divergência. Este modelo não possui fechamento de turbulência.','Gas–liquid flow uses a variable-density projection. Monitor liquid conservation, α bounds, pressure residual and divergence. This model has no turbulence closure.'):tr('O número de Reynolds é Re = UH/ν, com H igual à altura do domínio. A bancada limita Re a 200. Os indicadores não garantem, por si só, uma solução convergida.','The Reynolds number is Re = UH/ν, with H equal to the domain height. The bench limits Re to 200. These indicators alone do not guarantee a converged solution.'));
  disable('studioRun',!ready||running||busy||failed||snapshot?.time>=capillaryHorizon()-1e-12);
@@ -119,7 +121,7 @@ function buttons(){
 }
 function updateLabels(){setText('studioStatus',phaseText());setText('studioMessage',messages());buttons();}
 function updateDiagnostics(){
- const s=snapshot,c=config;updateOscillation(s);updateHysing(s);updateWave(s);
+ const s=snapshot,c=config;updateOscillation(s);updateHysing(s);updateWave(s);updateInteraction(s);
  if(c){const ref=c.ly;setText('studioRe',isInterface()?'—':fmt(c.U*ref/c.nu));setText('studioDomain',fmt(c.lx,3)+' × '+fmt(c.ly,3)+' m · '+c.nx+' × '+c.ny);}else{setText('studioRe','—');setText('studioDomain','—');}
  const solved=s&&s.step>0;const fields={studioTime:s?fmt(s.time,5):'—',studioIterations:s?fmt(s.step,8):'—',studioDt:solved?exp(s.dt):'—',studioCfl:solved?fmt(s.cfl):'—',studioResidual:solved?exp(s.pressureResidual):'—',studioPressureIterations:solved?fmt(s.pressureIterations,6):'—',studioDivergenceRms:solved?exp(s.divRms):'—',studioDivergenceMax:solved?exp(s.divMax):'—',studioMassImbalance:solved&&caseId!=='cavity'&&!isInterface()?(Math.abs(s.massImbalance)*100<.001?exp(Math.abs(s.massImbalance)*100):fmt(Math.abs(s.massImbalance)*100,4))+'%':'—'};
  for(const[id,value] of Object.entries(fields))setText(id,value);
@@ -156,7 +158,12 @@ const wavePhysical={gravity:[9.81,0],capillary:[0,.072],combined:[9.81,.072]};
 function waveHorizon(kind){const [g,sigma]=wavePhysical[kind]||wavePhysical.combined,k=2*Math.PI/.04;return 1.15*2*Math.PI/Math.sqrt(((998.2-1.204)*g*k+sigma*k**3)/((998.2+1.204)/Math.tanh(k*.01)));}
 function waveConfig(meshIndex,kind){const nx=[48,96,160][meshIndex]??48,ny=nx/2,[gravity,sigma]=wavePhysical[kind]||wavePhysical.combined;return{caseId:'waves',nx,ny,lx:.04,ly:.02,rho:998.2,nu:.001002/998.2,U:Math.max(Math.sqrt(gravity*.02),.01),obstacles:[],inlet:'uniform',vof:{rhoL:998.2,rhoG:1.204,muL:.001002,muG:.0000181,gravity,sigma,fill:.5,perturbation:.025,transport:'plic',wavePreset:kind}};}
 function applyWavePreset(){const v=waveConfig($('studioMesh')?.selectedIndex,$('studioWavePreset')?.value).vof;for(const [id,n] of Object.entries({studioRhoL:v.rhoL,studioRhoG:v.rhoG,studioMuL:v.muL,studioMuG:v.muG,studioGravity:v.gravity,studioSigma:v.sigma,studioVofFill:50,studioVofPerturbation:2.5,studioVOFTransport:'plic',studioStopTime:waveHorizon(v.wavePreset)}))setVal(id,n);}
+function interactionPlanned(kind){return kind==='bubbles'?.12:.06}
+function interactionHorizon(){return snapshot?.interfaceStats?.interaction?.horizonS??interactionPlanned(config?.vof?.interactionPreset??$('studioInteractionPreset')?.value)}
+function interactionConfig(meshIndex,kind){const nx=[96,96,160][meshIndex]??96,ny=nx/2;return{caseId:'interaction',nx,ny,lx:.048,ly:.024,rho:1000,nu:.005/1000,U:.08,inlet:'uniform',obstacles:[],vof:{rhoL:1000,rhoG:100,muL:.005,muG:.0005,gravity:0,sigma:.072,fill:5/12,perturbation:0,transport:'plic',interactionPreset:kind,impulseSpeed:.08}};}
+function applyInteractionPreset(){const v=interactionConfig($('studioMesh')?.selectedIndex,$('studioInteractionPreset')?.value).vof;for(const[k,n] of Object.entries({studioRhoL:v.rhoL,studioRhoG:v.rhoG,studioMuL:v.muL,studioMuG:v.muG,studioGravity:0,studioSigma:v.sigma,studioVofFill:100*v.fill,studioVOFTransport:'plic',studioStopTime:interactionPlanned(v.interactionPreset)}))setVal(k,n);}
 function readConfig(){
+ if(caseId==='interaction')return interactionConfig($('studioMesh')?.selectedIndex,$('studioInteractionPreset')?.value);
  if(caseId==='hysing1')return hysingConfig($('studioMesh')?.selectedIndex);
  if(caseId==='waves')return waveConfig($('studioMesh')?.selectedIndex,$('studioWavePreset')?.value);
  let mesh=($('studioMesh')?.value||'96x48').split('x').map(Number),nx=caseId==='bubble'?mesh[1]:(caseId==='cavity'||caseId==='droplet')?Math.min(mesh[0],128):mesh[0],ny=caseId==='bubble'?mesh[0]:(caseId==='cavity'||caseId==='droplet')?nx:mesh[1];
@@ -190,10 +197,10 @@ function handleWorker(event){
  const oldPhase=phase,oldStep=snapshot?.step??0;busy=false;
  if(msg.type==='error'){ready=false;failed=true;running=false;phase='invalid';messageKey='geometry';pendingScroll=false;updateLabels();console.warn('CFD Studio solver:',msg.message);return}
  if(msg.type!=='ready'&&msg.type!=='snapshot')return;
- snapshot=msg.snapshot;sampleOsc(snapshot);sampleHysing(snapshot);sampleWave(snapshot);ready=true;failed=snapshot.stable===false;
+ snapshot=msg.snapshot;sampleOsc(snapshot);sampleHysing(snapshot);sampleWave(snapshot);sampleInteraction(snapshot);ready=true;failed=snapshot.stable===false;
  if(failed){running=false;phase='unstable';messageKey=snapshot.reason==='capillary curvature coverage too low'?'capillaryGuard':'unstable';}
  else if(msg.type==='ready'){phase='ready';messageKey='prepared';}
- else if(snapshot.time>=capillaryHorizon()-1e-12){running=false;phase='paused';messageKey='capillaryHorizon';}
+ else if(snapshot.time>=capillaryHorizon()-1e-12){running=false;phase='paused';messageKey=snapshot.interfaceStats?.interaction?.contactGuard?'interactionGuard':'capillaryHorizon';}
  else if(running&&Number.isFinite(endTime)&&snapshot.time>=endTime-1e-12*Math.max(1,endTime)){running=false;phase='paused';messageKey='target';}
  else if(!running){phase=oldPhase==='hidden'?'hidden':'paused';messageKey=phase;}
  else{phase='running';const elapsed=performance.now()-sendAt;stepCount=clamp(Math.round(stepCount*55/Math.max(5,elapsed)),1,24);}
@@ -202,7 +209,7 @@ function handleWorker(event){
 }
 function markDirty(initial=false){
  running=false;busy=false;ready=false;failed=false;stopTimer();pendingScroll=false;
- if(worker){worker.terminate();worker=null;}snapshot=null;oscHistory=[];hysHistory=[];waveHistory=[];probe=null;endTime=Infinity;drag=null;analysis?.reset();revision++;
+ if(worker){worker.terminate();worker=null;}snapshot=null;oscHistory=[];hysHistory=[];waveHistory=[];interactionHistory=[];probe=null;endTime=Infinity;drag=null;analysis?.reset();revision++;
  phase='draft';messageKey=initial?'draftInitial':'draftChanged';
  try{config=readConfig()}catch(error){config=null;phase='invalid';messageKey=error?.message==='vof'?'vofInvalid':error?.message==='physics'?'physicsInvalid':'invalid';}
  stage('setup');geometrySketch();updateDiagnostics();draw();updateLabels();
@@ -214,7 +221,7 @@ function prepare(){
 function resetSimulation(reason='reset'){
  running=false;busy=false;ready=false;failed=false;stopTimer();
  if(worker){worker.terminate();worker=null;}
- snapshot=null;oscHistory=[];hysHistory=[];waveHistory=[];probe=null;endTime=Infinity;analysis?.reset();revision++;phase='initializing';messageKey=reason;
+ snapshot=null;oscHistory=[];hysHistory=[];waveHistory=[];interactionHistory=[];probe=null;endTime=Infinity;analysis?.reset();revision++;phase='initializing';messageKey=reason;
  try{config=readConfig();}
  catch(error){config=null;phase='invalid';messageKey=error?.message==='vof'?'vofInvalid':error?.message==='physics'?'physicsInvalid':'invalid';pendingScroll=false;failed=true;draw();updateLabels();return;}
  updateDiagnostics();draw();updateLabels();
@@ -229,7 +236,7 @@ function resetSimulation(reason='reset'){
 }
 // Keep the UI horizon identical to the strictly gated solver benchmark.
 function oscEligible(c){const v=c?.vof;return c?.caseId==='droplet'&&c.lx===.04&&c.ly===.04&&c.nx===c.ny&&[48,96,128].includes(c.nx)&&v?.transport==='plic'&&v.rhoL===998.2&&v.rhoG===1.204&&v.muL===.001002&&v.muG===.0000181&&v.gravity===0&&v.sigma===.072&&v.fill===.5&&v.deformation===.05;}
-function capillaryHorizon(){return config?.caseId==='waves'?(snapshot?.interfaceStats?.wave?.horizonS??waveHorizon(config.vof.wavePreset)):config?.caseId==='hysing1'?3:config?.caseId==='droplet'?(snapshot?.interfaceStats?.oscillation?.horizonS??(oscEligible(config)?.35:config.vof.deformation>0?.05:.2)):Infinity}
+function capillaryHorizon(){return config?.caseId==='interaction'?interactionHorizon():config?.caseId==='waves'?(snapshot?.interfaceStats?.wave?.horizonS??waveHorizon(config.vof.wavePreset)):config?.caseId==='hysing1'?3:config?.caseId==='droplet'?(snapshot?.interfaceStats?.oscillation?.horizonS??(oscEligible(config)?.35:config.vof.deformation>0?.05:.2)):Infinity}
 function loadOscBenchmark(){if(caseId!=='droplet')return;for(const [id,value] of Object.entries({studioRhoL:998.2,studioRhoG:1.204,studioMuL:.001002,studioMuG:.0000181,studioGravity:0,studioSigma:.072,studioVofFill:50,studioDeformation:5,studioVOFTransport:'plic',studioMesh:'48x24',studioStopTime:.35,studioField:'liquid'}))setVal(id,value);markDirty();}
 function sampleOsc(s){const o=s?.interfaceStats?.oscillation;if(!o?.benchmarkEligible||!Number.isFinite(o.quadrupole)||!(o.initialQuadrupole>0))return;const prior=oscHistory.at(-1);if(prior&&s.time<=prior.t)return;oscHistory.push({t:s.time,q:o.quadrupole,q0:o.initialQuadrupole});if(oscHistory.length>2048)oscHistory=oscHistory.filter((_,i,a)=>i%2===0||i===a.length-1);}
 function updateOscillation(s){
@@ -260,11 +267,23 @@ function updateWave(s){const active=caseId==='waves',w=s?.interfaceStats?.wave;i
  const current=waveHistory.map(p=>xy(p.t,p.a/p.a0)),reference=Array.from({length:161},(_,i)=>{const t=horizon*i/160;return xy(t,Math.cos(2*Math.PI*w.referenceFrequencyHz*t));});line?.setAttribute('d',path(current));ref?.setAttribute('d',path(reference));if(pt&&current.length){const [x,y]=current.at(-1);pt.style.display='';pt.setAttribute('cx',x);pt.setAttribute('cy',y);}disable('studioWaveExport',waveHistory.length<2);
 }
 function exportWave(){const w=snapshot?.interfaceStats?.wave;if(!w||waveHistory.length<2)return;const csv=['time_s,amplitude_m,normalized_amplitude,inviscid_reference',...waveHistory.map(p=>[p.t,p.a,p.a/p.a0,Math.cos(2*Math.PI*w.referenceFrequencyHz*p.t)].join(','))].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'})),a=document.createElement('a');a.href=url;a.download='lasci-wave-'+w.preset+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+function sampleInteraction(s){const o=s?.interfaceStats?.interaction;if(!o||!Number.isFinite(o.gapM))return;const last=interactionHistory.at(-1);if(last&&s.time<=last.t)return;interactionHistory.push({t:s.time,gap:o.gapM,separation:o.centroidSeparationM,left:o.leftMeanVelocity,right:o.rightMeanVelocity,area:o.phaseAreaM2,symmetry:o.symmetryError});if(interactionHistory.length>2048)interactionHistory=interactionHistory.filter((_,i,a)=>i%2===0||i===a.length-1);}
+function updateInteraction(s){const active=caseId==='interaction',o=s?.interfaceStats?.interaction;if($('studioInteractionPanel'))$('studioInteractionPanel').hidden=!active;if(!active)return;
+ const c=config?.caseId==='interaction'?config:interactionConfig($('studioMesh')?.selectedIndex,$('studioInteractionPreset')?.value),v=c.vof;setText('studioInteractionParameters','D = 10 mm · δ₀ = 6 mm · |U₀| = 0.08 m/s · σ = '+fmt(v.sigma,4)+' N/m · g = 0 m/s²');
+ const planned=o?.plannedHorizonS??interactionPlanned(v.interactionPreset),limit=o?.resolutionLimitM??3*c.lx/c.nx,yMax=Math.max(.006,o?.initialGapM??0,...interactionHistory.map(row=>row.gap))*1.15;
+ const metrics={Gap:o?.gapM*1000,MinGap:o?.minimumGapM*1000,Separation:o?.centroidSeparationM*1000,Resolution:limit*1000,LeftVelocity:o?.leftMeanVelocity,RightVelocity:o?.rightMeanVelocity,Area:o?.phaseAreaM2*1e6,Symmetry:o?.symmetryError*100};
+ for(const [key,value] of Object.entries(metrics))setText('studioInteraction'+key,fmt(value,5));
+ for(let j=1;j<=4;j++)setText('studioInteractionTick'+j,fmt(planned*j/4,3));setText('studioInteractionGapMax',fmt(yMax*1000,3));setText('studioInteractionGapMid',fmt(yMax*500,3));
+ const xy=(t,g)=>[52+294*t/planned,183-169*g/yMax],path=pts=>pts.map(([x,y],i)=>(i?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)).join(' '),limY=xy(0,limit)[1],region=$('studioInteractionUnresolved');region?.setAttribute('y',limY);region?.setAttribute('height',183-limY);$('studioInteractionLimit')?.setAttribute('d',path([xy(0,limit),xy(planned,limit)]));const line=$('studioInteractionGapCurve'),pt=$('studioInteractionPoint');
+ const data=interactionHistory.map(row=>xy(row.t,row.gap));if(data.length){line?.setAttribute('d',path(data));const [x,y]=data.at(-1);if(pt){pt.style.display='';pt.setAttribute('cx',x);pt.setAttribute('cy',y);}}else{line?.removeAttribute('d');if(pt)pt.style.display='none';}
+ setText('studioInteractionState',o?.contactGuard?tr('Limite de resolução atingido. As interfaces não foram artificialmente fundidas.','Resolution limit reached. The interfaces have not been artificially merged.'):o?tr('Acompanhe a evolução do filme entre as interfaces.','Track the evolution of the film between the interfaces.'):'');disable('studioInteractionExport',interactionHistory.length<2);
+}
+function exportInteraction(){const o=snapshot?.interfaceStats?.interaction;if(!o||interactionHistory.length<2)return;const csv=['time_s,gap_m,centroid_separation_m,left_mean_u_m_s,right_mean_u_m_s,dispersed_area_m2,symmetry_error',...interactionHistory.map(p=>[p.t,p.gap,p.separation,p.left,p.right,p.area,p.symmetry].join(','))].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'})),a=document.createElement('a');a.href=url;a.download='lasci-interaction-'+o.preset+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 // Published case-1 target samples from Hysing et al. Table XII (three finest solutions).
 let hysTP2D=null,hysRefRequest=null,hysRefFailed=false;
 const hysRefs={Y:[[3,1.0813],[3,1.0799],[3,1.0817]],V:[[.9213,.2417],[.9313,.2421],[.9239,.2417]],C:[[1.9041,.9013],[1.875,.9011],[1.9,.9013]]};
 function sampleHysing(s){const h=s?.interfaceStats?.hysing;if(!h)return;const prior=hysHistory.at(-1);if(prior&&s.time<=prior.t)return;const row={t:s.time,Y:h.centroidY,V:h.meanRiseVelocity,C:h.circularity,area:s.interfaceStats.gasVolume};if(![row.t,row.Y,row.V,row.C,row.area].every(Number.isFinite))return;hysHistory.push(row);if(hysHistory.length>2048)hysHistory=hysHistory.filter((_,i,a)=>i%2===0||i===a.length-1);}
-function loadHysingReference(){if(hysRefRequest)return;const url=new URL('hysing1-reference-tp2d.csv?v=5.3.0',document.baseURI);
+function loadHysingReference(){if(hysRefRequest)return;const url=new URL('hysing1-reference-tp2d.csv?v=5.4.1',document.baseURI);
  hysRefRequest=fetch(url).then(r=>{if(!r.ok)throw Error('reference response');return r.text()}).then(text=>{const rows=text.trim().split(/\r?\n/).slice(1).map(line=>line.split(',').map(Number));if(rows.length!==121||rows.some((r,i)=>r.length!==5||!r.every(Number.isFinite)||Math.abs(r[0]-.025*i)>1e-8))throw Error('reference data');hysTP2D=rows.map(([t,area,C,Y,V])=>({t,Y,V,C,area}));if(caseId==='hysing1')updateHysing(snapshot);}).catch(()=>{hysRefFailed=true;if(caseId==='hysing1')updateHysing(snapshot);});}
 function updateHysing(s){
  const active=caseId==='hysing1',h=s?.interfaceStats?.hysing;if($('studioHysingPanel'))$('studioHysingPanel').hidden=!active;if(!active)return;loadHysingReference();if($('studioHysingRefError'))$('studioHysingRefError').hidden=!hysRefFailed;
@@ -302,7 +321,7 @@ function preset(id,initial=false){
  setVal('studioPreset',caseId);obstacles=getPresetShapes(caseId);selected=obstacles.length?0:-1;
  setVal('studioBoundary',caseId==='cavity'||vof?'cavity':'inlet-outlet');
  if(vof){setVal('studioThermalMode','off');lastThermalMode='off';if($('studioParticles'))$('studioParticles').checked=false;setVal('studioField','liquid');if(!initial||!wasInterface){setVal('studioMesh','48x24');setVal('studioVofFill',caseId==='bubble'?25:caseId==='dam-break'?60:50);setVal('studioVofPerturbation',0);}}else if(wasInterface)setVal('studioField','speed');
- if(caseId==='hysing1'){for(const[k,v] of Object.entries({studioRhoL:1000,studioRhoG:100,studioMuL:10,studioMuG:1,studioGravity:.98,studioSigma:24.5,studioVofFill:50,studioVOFTransport:'plic',studioStopTime:3,studioMesh:'96x48'}))setVal(k,v);}else if(caseId==='waves'){setVal('studioWavePreset','combined');setVal('studioMesh','48x24');applyWavePreset();}else if(caseId==='droplet'){setVal('studioGravity',0);setVal('studioSigma',.072);setVal('studioDeformation',0);setVal('studioStopTime',.2)}else if(previous==='droplet'){setVal('studioGravity',9.81);setVal('studioStopTime','')}
+ if(caseId==='hysing1'){for(const[k,v] of Object.entries({studioRhoL:1000,studioRhoG:100,studioMuL:10,studioMuG:1,studioGravity:.98,studioSigma:24.5,studioVofFill:50,studioVOFTransport:'plic',studioStopTime:3,studioMesh:'96x48'}))setVal(k,v);}else if(caseId==='interaction'){setVal('studioInteractionPreset','drops');setVal('studioMesh','96x48');applyInteractionPreset();}else if(caseId==='waves'){setVal('studioWavePreset','combined');setVal('studioMesh','48x24');applyWavePreset();}else if(caseId==='droplet'){setVal('studioGravity',0);setVal('studioSigma',.072);setVal('studioDeformation',0);setVal('studioStopTime',.2)}else if(previous==='droplet'){setVal('studioGravity',9.81);setVal('studioStopTime','')}
  updateMeshOptions();
  if(!initial&&!vof){
   setVal('studioDensity',1);setVal('studioInlet',1);
@@ -320,7 +339,7 @@ function normalizedShape(s){
  return{shape,x,y,w,h};
 }
 function updateMeshOptions(){
- const options=$('studioMesh')?.options;if(!options)return;options[0].hidden=caseId==='hysing1';options[0].disabled=caseId==='hysing1';if(caseId==='hysing1'&&$('studioMesh').selectedIndex===0)$('studioMesh').selectedIndex=1;
+ const options=$('studioMesh')?.options;if(!options)return;options[0].hidden=caseId==='hysing1'||caseId==='interaction';options[0].disabled=caseId==='hysing1'||caseId==='interaction';if((caseId==='hysing1'||caseId==='interaction')&&$('studioMesh').selectedIndex===0)$('studioMesh').selectedIndex=1;
  const translations=[
   ['48 × 24 · Rápida','48 × 24 · Fast','48 × 24','48 × 48'],
   ['96 × 48 · Intermediária','96 × 48 · Medium','96 × 48','96 × 96'],
@@ -383,7 +402,7 @@ function exportFile(format){
  const url=URL.createObjectURL(new Blob([result],{type})),a=document.createElement('a');a.href=url;a.download='lasci-cfd-'+caseId+'-'+s.step+'.'+format;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
 const bind=(id,fn,event='click')=>$(id)?.addEventListener(event,fn);
-bind('studioWaveExport',exportWave);bind('studioWavePreset',()=>{applyWavePreset();markDirty();},'change');bind('studioHysingExport',exportHysing);bind('studioOscPreset',loadOscBenchmark);bind('studioOscExport',exportOscillation);bind('studioPrepare',prepare);bind('studioRun',run);bind('studioPause',()=>pause());bind('studioStep',()=>{phase='paused';messageKey='paused';requestStep(1);updateLabels();});bind('studioReset',()=>resetSimulation('reset'));
+bind('studioInteractionExport',exportInteraction);bind('studioInteractionPreset',()=>{applyInteractionPreset();markDirty();},'change');bind('studioWaveExport',exportWave);bind('studioWavePreset',()=>{applyWavePreset();markDirty();},'change');bind('studioHysingExport',exportHysing);bind('studioOscPreset',loadOscBenchmark);bind('studioOscExport',exportOscillation);bind('studioPrepare',prepare);bind('studioRun',run);bind('studioPause',()=>pause());bind('studioStep',()=>{phase='paused';messageKey='paused';requestStep(1);updateLabels();});bind('studioReset',()=>resetSimulation('reset'));
 bind('studioPreset',()=>preset($('studioPreset').value),'change');
  bind('studioModeClassic',()=>{if(isInterface())preset('channel');});bind('studioModeInterface',()=>{if(!isInterface())preset('dam-break');});
  for(const id of ['studioRhoL','studioRhoG','studioMuL','studioMuG','studioGravity','studioVofFill','studioVofPerturbation','studioSigma','studioDeformation','studioVOFTransport'])bind(id,()=>{markDirty();if(caseId==='droplet'&&config)setVal('studioStopTime',capillaryHorizon());},'change');
@@ -404,7 +423,7 @@ analysis=window.CFDStudioAnalysis?.create({getState:()=>({snapshot,config,probe,
  pause();setVal('studioStopTime','');caseId=c.caseId;setVal('studioPreset',caseId);obstacles=c.obstacles.map(o=>({...o}));selected=obstacles.length?0:-1;
  setVal('studioBoundary',caseId==='cavity'||isInterface()?'cavity':'inlet-outlet');
  setVal('studioMesh',(caseId==='bubble'||caseId==='hysing1')?(c.nx===24?'48x24':c.nx===48?'96x48':'160x80'):c.nx===48?'48x24':c.nx===96?'96x48':'160x80');setVal('studioDensity',c.rho);setVal('studioViscosity',c.nu);setVal('studioInlet',c.U);setVal('studioInletProfile',c.inlet);
- setVal('studioThermalMode',c.thermal?.mode||'off');setVal('studioField',c.vof?'liquid':c.thermal?'temperature':'speed');if(c.vof){for(const [id,key] of Object.entries({studioRhoL:'rhoL',studioRhoG:'rhoG',studioMuL:'muL',studioMuG:'muG',studioGravity:'gravity'}))setVal(id,c.vof[key]);setVal('studioVofFill',+(100*c.vof.fill).toPrecision(12));setVal('studioVofPerturbation',+(100*c.vof.perturbation).toPrecision(12));setVal('studioVOFTransport',c.vof.transport||'algebraic');setVal('studioSigma',c.vof.sigma);setVal('studioDeformation',100*(c.vof.deformation||0));if(caseId==='waves')setVal('studioWavePreset',c.vof.wavePreset);setVal('studioStopTime',caseId==='waves'?waveHorizon(c.vof.wavePreset):caseId==='hysing1'?3:caseId==='droplet'?(c.vof.deformation>0?.05:.2):'');}lastThermalMode=c.thermal?.mode||'off';if(c.thermal){setVal('studioAlpha',c.thermal.alpha);setVal('studioCold',c.thermal.cold);setVal('studioHot',c.thermal.hot);setVal('studioRayleigh',+(c.thermal.beta*9.81*(c.thermal.hot-c.thermal.cold)*c.ly**3/(c.nu*c.thermal.alpha)).toPrecision(12));}
+ setVal('studioThermalMode',c.thermal?.mode||'off');setVal('studioField',c.vof?'liquid':c.thermal?'temperature':'speed');if(c.vof){for(const [id,key] of Object.entries({studioRhoL:'rhoL',studioRhoG:'rhoG',studioMuL:'muL',studioMuG:'muG',studioGravity:'gravity'}))setVal(id,c.vof[key]);setVal('studioVofFill',+(100*c.vof.fill).toPrecision(12));setVal('studioVofPerturbation',+(100*c.vof.perturbation).toPrecision(12));setVal('studioVOFTransport',c.vof.transport||'algebraic');setVal('studioSigma',c.vof.sigma);setVal('studioDeformation',100*(c.vof.deformation||0));if(caseId==='interaction')setVal('studioInteractionPreset',c.vof.interactionPreset);if(caseId==='waves')setVal('studioWavePreset',c.vof.wavePreset);setVal('studioStopTime',caseId==='interaction'?interactionPlanned(c.vof.interactionPreset):caseId==='waves'?waveHorizon(c.vof.wavePreset):caseId==='hysing1'?3:caseId==='droplet'?(c.vof.deformation>0?.05:.2):'');}lastThermalMode=c.thermal?.mode||'off';if(c.thermal){setVal('studioAlpha',c.thermal.alpha);setVal('studioCold',c.thermal.cold);setVal('studioHot',c.thermal.hot);setVal('studioRayleigh',+(c.thermal.beta*9.81*(c.thermal.hot-c.thermal.cold)*c.ly**3/(c.nu*c.thermal.alpha)).toPrecision(12));}
  $('studioParticles').checked=!!c.particle;if(c.particle){setVal('studioParticleDiameter',c.particle.diameter*1e6);setVal('studioParticleDensity',c.particle.density);$('studioParticleGravity').checked=c.particle.gravity;}
  if($('studioAdvanced'))$('studioAdvanced').open=!!(c.thermal||c.particle);if($('studioGeometryPanel'))$('studioGeometryPanel').open=ownShapes();
  updateMeshOptions();redrawShapeControls();markDirty();if(caseId==='droplet'&&config)setVal('studioStopTime',capillaryHorizon());

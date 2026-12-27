@@ -299,3 +299,7 @@
 #studioWavePanel .studio-osc-metrics dd{overflow-wrap:anywhere}
 @media(max-width:1050px){#studioInterfaceCases{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:580px){#studioInterfaceCases{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Seven interface experiments; preserve balanced touch targets on narrow displays. */
+@media(min-width:1051px){#studioInterfaceCases{grid-template-columns:repeat(7,minmax(0,1fr))}}
+#studioInteractionSettings .studio-input{margin-top:10px}
+#studioInteractionPanel .studio-osc-metrics dd{overflow-wrap:anywhere}
