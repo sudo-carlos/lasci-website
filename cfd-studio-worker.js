@@ -1,11 +1,11 @@
 /* Browser worker: all numerical work stays away from the UI thread. */
 'use strict';
-importScripts('cfd-studio-solver.js?v=6.0.0');
+importScripts('erosion-model.js?v=6.1.0','cfd-studio-dpm.js?v=6.1.0','cfd-studio-solver.js?v=6.1.0');
 let simulation=null,revision=0;
 function sendSnapshot(kind,snapshot){
   if(!snapshot)throw new Error('Solver returned no snapshot');
   const fields=['u','v','p','omega','mask','temperature','particles','liquid'];
-  const buffers=[...new Set(fields.map(key=>snapshot[key]?.buffer).filter(buffer=>buffer instanceof ArrayBuffer))];
+  const buffers=[...new Set([...fields.map(key=>snapshot[key]?.buffer),snapshot.dpm?.faces?.buffer,snapshot.dpm?.recent?.buffer,snapshot.dpm?.meta?.buffer].filter(buffer=>buffer instanceof ArrayBuffer))];
   self.postMessage({type:kind,revision,snapshot},buffers);
 }
 self.onmessage=event=>{
