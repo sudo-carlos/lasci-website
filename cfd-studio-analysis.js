@@ -75,7 +75,7 @@ function create({getState,loadConfig}){
  on('studioShareSetup',async()=>{const {config}=getState();if(!config)return;const u=new URL(location.pathname,location.origin);u.searchParams.set('setup',JSON.stringify({version:1,config}));const out=$('studioCaseLink');out.hidden=false;out.value=u.href;notice='link';try{await navigator.clipboard.writeText(u.href);notice='copied'}catch{}status();out.focus();out.select();});
  // An encoded, untrusted case link is validated exactly like a local JSON file.
  // The controller finishes its initial setup before this asynchronous callback.
- const raw=new URL(location.href).searchParams.get('setup');if(raw!==null)setTimeout(()=>{try{if(raw.length>12000)throw Error('size');loadConfig(validateConfig(JSON.parse(raw)));notice='import'}catch{notice='error'}refresh()},0);
+ const raw=new URL(location.href).searchParams.get('setup');if(raw!==null)setTimeout(()=>{try{if(raw.length>12000)throw Error('size');const data=JSON.parse(raw),c=validateConfig(data);loadConfig(c,c.particle?.mode==='dpm'&&[4,6,8].includes(data.endTime)?data.endTime:null);notice='import'}catch{notice='error'}refresh()},0);
 
  on('studioSetupFile',async()=>{const file=$('studioSetupFile').files[0];$('studioSetupFile').value='';if(!file)return;try{if(file.size>10*1024*1024)throw Error('size');const c=validateConfig(JSON.parse(await file.text()));loadConfig(c);notice='import';}catch(e){notice='error'}refresh()},'change');
  if(typeof ResizeObserver==='function'){const obs=new ResizeObserver(schedule);for(const id of ['studioCaseA','studioCaseB','studioHistoryChart','studioProfileChart'])obs.observe($(id));}
