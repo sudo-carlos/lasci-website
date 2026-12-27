@@ -1,0 +1,66 @@
+<!doctype html><html lang="en" data-locale-page="qa-studio-audit.html"><meta charset="utf-8"><title>CFD Studio audit</title>
+<style>body{font:14px system-ui;margin:12px} iframe{display:block;border:1px solid #999;height:720px;max-width:none} pre{white-space:pre-wrap}</style>
+<h1>CFD Studio browser audit</h1><p id="status">Starting</p><pre id="results"></pre><iframe id="test" title="CFD Studio"></iframe>
+<script>
+const langs=['pt','en','fr','es','de','zh','ja'], widths=[320,375,430,600,768,1024,1280,1440,1920], cases=['channel','cavity','obstacle','step','free','dam-break','bubble','stratified','droplet'];
+const frame=document.querySelector('#test'), out=document.querySelector('#results'), status=document.querySelector('#status');
+const state={layouts:0,caseLayouts:0,runChecks:0,missing:[],errors:[],checks:[],maxOverflow:0};
+const wait=ms=>new Promise(r=>setTimeout(r,ms)), until=async(fn,ms=15000)=>{const begin=performance.now();while(performance.now()-begin<ms){if(fn())return;await wait(33)}throw Error('timeout')};
+const fail=(label,msg)=>state.errors.push(label+': '+msg);
+function report(){out.textContent=JSON.stringify(state,null,2)}
+const W=()=>frame.contentWindow,D=()=>frame.contentDocument,$=id=>D().getElementById(id);
+function select(id,v){const n=$(id);n.value=v;n.dispatchEvent(new (W().Event)('change',{bubbles:true}))}
+function click(id){$(id).click()}
+function visible(n){return n.getClientRects().length>0&&W().getComputedStyle(n).visibility!=='hidden'}
+function layout(label){
+  const de=D().documentElement, overflow=de.scrollWidth-de.clientWidth;state.maxOverflow=Math.max(state.maxOverflow,overflow);if(overflow>1)fail(label,'page overflow '+overflow+'; body='+D().body.scrollWidth+'; inner='+W().innerWidth+'; beyond='+[...D().querySelectorAll('body *')].filter(e=>visible(e)&&e.getBoundingClientRect().right>de.clientWidth+1).slice(0,5).map(e=>e.tagName+'#'+e.id+'.'+e.className).join(';'));
+  for(const el of D().querySelectorAll('.studio-card,.studio-case-card,.studio-input,.studio-prepare-bar,.studio-work-header,.studio-metrics>div,.studio-journey a,.studio-model-switch,.studio-canvas-frame,.studio-analysis,.studio-compare-panel,.studio-chart,.studio-vof-grid,.studio-method-grid')){
+    if(!visible(el))continue;
+    const r=el.getBoundingClientRect();if(r.left<-1||r.right>de.clientWidth+1)fail(label,'element outside viewport '+(el.id||el.className)+' '+Math.round(r.left)+'..'+Math.round(r.right));
+    if(el.scrollWidth>el.clientWidth+3 && !el.classList.contains('studio-canvas-frame'))fail(label,'internal overflow '+(el.id||el.className)+' '+(el.scrollWidth-el.clientWidth));
+  }
+  const c=$('studioCanvas'),r=c.getBoundingClientRect(),caseId=$('studioPreset').value,ratio=caseId==='bubble'?.5:['cavity','droplet'].includes(caseId)?1:2;
+  if(r.height>0&&Math.abs(r.width/r.height-ratio)>.055)fail(label,'canvas aspect ratio '+(r.width/r.height).toFixed(2)+' expected '+ratio);
+  state.caseLayouts++;
+}
+async function choose(c){const iface=['dam-break','bubble','stratified','droplet'].includes(c);click(iface?'studioModeInterface':'studioModeClassic');D().querySelector('[data-studio-case="'+c+'"]').click();await wait(50)}
+async function load(lang,width){
+ frame.style.width=width+'px'; await new Promise((res,rej)=>{frame.onload=res;frame.onerror=rej;frame.src='/'+lang+'/cfd-studio.html?qa='+Date.now()});
+ await until(()=>W().LaSCII18n?.lang===lang&&$('studioPrepare')&&!$('studioPrepare').disabled);
+ W().addEventListener('error',e=>fail(lang+'/'+width,e.message));W().addEventListener('unhandledrejection',e=>fail(lang+'/'+width,String(e.reason)));
+ await wait(350);
+}
+async function run(c,method,target,label){
+ await choose(c);select('studioMesh','48x24');if(method)select('studioVOFTransport',method);$('studioStopTime').value=target;
+ click('studioPrepare');await until(()=>$('studioRun').disabled===false);click('studioRun');await until(()=>$('studioStatus').dataset.state==='paused'||$('studioStatus').dataset.state==='unstable'||$('studioStatus').dataset.state==='error',30000);
+ if($('studioStatus').dataset.state!=='paused')throw Error('solver state '+$('studioStatus').dataset.state);
+ await until(()=>Number(($('studioTime').textContent||'').replace(',','.'))>=target-1e-7,1500);
+ if($('studioExportJson').disabled||$('studioSaveA').disabled)throw Error('export/capture disabled');
+ state.runChecks++;layout(label);
+}
+async function one(lang,width){
+ let label=lang+'/'+width;status.textContent=label;
+ await load(lang,width);
+ for(const c of cases){
+   await choose(c);
+   if(c==='free')$('studioGeometryPanel').open=true;
+   if(c==='cavity'){$('studioAdvanced').open=true;select('studioThermalMode','natural');select('studioThermalMode','off')}
+   layout(label+'/'+c);
+ }
+ state.layouts++;
+ const ids=[...D().querySelectorAll('[id]')].map(e=>e.id);if(new Set(ids).size!==ids.length)fail(label,'duplicate IDs');
+ if(width===375||width===1440){
+  for(const [c,m,t] of [['channel',null,.02],['dam-break','algebraic',.04],['dam-break','plic',.04],['bubble','plic',.02],['droplet','plic',.01]]){
+    try{await run(c,m,t,label+'/'+c+'/'+m)}catch(e){fail(label+'/'+c+'/'+m,String(e))}
+    if(c==='dam-break'){click(m==='algebraic'?'studioSaveA':'studioSaveB');$('studioAnalysis').scrollIntoView();await wait(230);layout(label+'/compare');}
+  }
+  // Check explicit invalid blank physical value instead of silently coercing to zero.
+  await choose('droplet');select('studioSigma','');if(!$('studioPrepare').disabled)fail(label,'blank sigma accepted');select('studioSigma','.072');
+  // Reset a solver while stepping; a stale worker must not revive the prior setup.
+  click('studioPrepare');await until(()=>$('studioRun').disabled===false);click('studioRun');await choose('bubble');await wait(180);if($('studioStatus').dataset.state!=='draft'||!$('studioRun').disabled)fail(label,'stale worker state');
+ }
+ const missing=W().LaSCII18n.missing.filter(s=>s&&s.length>1);if(missing.length)state.missing.push({label,missing});
+ report();
+}
+(async()=>{for(const lang of langs)for(const width of widths){try{await one(lang,width)}catch(e){fail(lang+'/'+width,String(e));report()}}status.textContent='DONE';frame.remove();report()})()
+</script></html>

@@ -1530,7 +1530,6 @@
   "Accumulated conservative repair (m²)": "累积守恒修正 (m²)",
   "Thermal transport and particle tracking are disabled in this mode.": "此模式下禁用热输运和颗粒追踪。",
   "In the single-phase model, the flow is two-dimensional, incompressible and Newtonian, with constant properties. The continuity and momentum equations govern the problem.": "在单相模型中，流动为二维、不可压缩、物性恒定的牛顿流体，由连续性方程和动量方程控制。",
-  "Alpha transport uses conservative limited fluxes (algebraic FCT), consistent mass flux in momentum transport, and a variable-density pressure projection. This is not geometric PLIC reconstruction.": "α输运采用守恒限通量（代数FCT）、与动量输运一致的质量通量和变密度压力投影，并非几何PLIC重构。",
   "Gas–liquid numerical verification": "气液两相流数值验证",
   "Hydrostatic equilibrium (96 × 48, t = 1.2 s): maximum pressure error of 0.000117 Pa against the analytical solution; maximum speed of 1.1 × 10⁻⁷ m/s.": "静水压平衡（96 × 48，t = 1.2 s）：相对于解析解，最大压力误差为0.000117 Pa；最大速度为1.1 × 10⁻⁷ m/s。",
   "Dam break: front position at t = 0.4 s (m)": "溃坝：t = 0.4 s时的前缘位置（m）",
@@ -1560,5 +1559,17 @@
   "Under-resolved interface": "界面解析不足",
   "Water and air, R = 0.01 m, σ = 0.072 N/m, g = 0, t = 0.01 s. Laplace reference: 7.2 Pa. The 48 × 48 grid gives 7.223 Pa (0.315% error) and maximum velocity 4.15 × 10⁻⁵ m/s; 96 × 96 gives 7.205 Pa (0.074% error) and 8.45 × 10⁻⁶ m/s. Equilibrium verification, not oscillation validation.": "水与空气，R = 0.01 m，σ = 0.072 N/m，g = 0，t = 0.01 s。拉普拉斯参考值7.2 Pa。48 × 48网格得到7.223 Pa（误差0.315%），最大速度4.15 × 10⁻⁵ m/s；96 × 96网格得到7.205 Pa（误差0.074%），8.45 × 10⁻⁶ m/s。仅验证平衡，不验证振荡。",
   "Zero: circular droplet at rest (up to 0.2 s). Above zero: exploratory early relaxation (up to 0.05 s), with no oscillation-frequency validation. Compare σ = 0 and σ > 0.": "零：静止圆形液滴（最多0.2 s）。大于零：探索初始松弛（最多0.05 s），未经振荡频率验证。比较σ = 0与σ > 0。",
-  "Case time limit reached. Capture the result or restart with other parameters.": "已达到此工况的时间上限。请捕获结果或使用其他参数重新开始。"
+  "Case time limit reached. Capture the result or restart with other parameters.": "已达到此工况的时间上限。请捕获结果或使用其他参数重新开始。",
+  "Accepted geometric correction (%)": "接受的几何校正 (%)",
+  "Advection verification: vortex reversal": "对流验证：涡流反转",
+  "Algebraic": "代数型",
+  "Algebraic VOF (FCT)": "代数VOF (FCT)",
+  "Compare methods with all other parameters unchanged. Capture results A and B to assess interface sharpness and conservation. PLIC reconstructs a line in mixed cells; the FCT limiter ensures bounded shared fluxes.": "保持其他参数不变以比较两种方法。捕获结果A和B，评估界面清晰度与守恒性。PLIC在混合单元内重构直线，FCT限制器确保共享通量的有界性。",
+  "Hybrid geometric PLIC–FCT advection": "混合几何PLIC–FCT对流",
+  "Hybrid geometric VOF (PLIC–FCT)": "混合几何VOF (PLIC–FCT)",
+  "Interface transport": "界面输运",
+  "Prescribed velocity with zero discrete divergence, initially circular droplet and return to the initial state. L1 error relative to droplet area:": "预设离散散度为零的速度场，初始圆形液滴返回初始状态。相对于液滴面积的L1误差：",
+  "The geometric mode reconstructs the interface in each mixed cell as a straight line. The normal comes from the weighted Youngs gradient; position c preserves liquid fraction. Liquid area in face-swept strips is calculated exactly; a multidimensional FCT limiter controls possible overshoots. Accepted liquid flux is also used for mass and momentum transport. This is a hybrid formulation, not pure geometric VOF.": "几何模式将每个混合单元中的界面重构为直线。法向来自Youngs加权梯度，位置c保持液相分数。精确计算各单元面扫掠条带内的液相面积，并通过多维FCT限制器控制可能的超调。接受的液相通量同时用于质量和动量输运。这是混合方法，并非纯几何VOF。",
+  "This numerical test isolates interface transport. It is not experimental validation of the coupled flow. The capillary formulation remains limited to the verified conditions of the previous version.": "该数值试验单独验证界面输运，不是耦合流动的实验验证。毛细模型仍局限于上一版本已验证的条件。",
+  "In algebraic mode, alpha transport uses conservative limited fluxes (FCT), consistent mass flux in momentum transport, and a variable-density pressure projection. This mode does not reconstruct a PLIC interface.": "代数模式的α输运采用守恒限通量（FCT）、与动量输运一致的质量通量和变密度压力投影。此模式不重构PLIC界面。"
 }

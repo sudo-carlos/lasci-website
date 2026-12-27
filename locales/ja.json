@@ -1530,7 +1530,6 @@
   "Accumulated conservative repair (m²)": "累積保存補正 (m²)",
   "Thermal transport and particle tracking are disabled in this mode.": "このモードでは熱輸送と粒子追跡は無効です。",
   "In the single-phase model, the flow is two-dimensional, incompressible and Newtonian, with constant properties. The continuity and momentum equations govern the problem.": "単相モデルでは、流れは二次元の非圧縮性ニュートン流体で、物性値は一定です。連続の式と運動量保存式が支配します。",
-  "Alpha transport uses conservative limited fluxes (algebraic FCT), consistent mass flux in momentum transport, and a variable-density pressure projection. This is not geometric PLIC reconstruction.": "αの輸送には保存的な制限付き流束（代数的FCT）、運動量輸送と整合する質量流束、可変密度の圧力投影を用います。幾何学的PLIC再構築ではありません。",
   "Gas–liquid numerical verification": "気液二相流の数値検証",
   "Hydrostatic equilibrium (96 × 48, t = 1.2 s): maximum pressure error of 0.000117 Pa against the analytical solution; maximum speed of 1.1 × 10⁻⁷ m/s.": "静水圧平衡（96 × 48、t = 1.2 s）：解析解に対する最大圧力誤差0.000117 Pa、最大速度1.1 × 10⁻⁷ m/s。",
   "Dam break: front position at t = 0.4 s (m)": "ダム崩壊：t = 0.4 s の先端位置（m）",
@@ -1560,5 +1559,17 @@
   "Under-resolved interface": "界面解像度不足",
   "Water and air, R = 0.01 m, σ = 0.072 N/m, g = 0, t = 0.01 s. Laplace reference: 7.2 Pa. The 48 × 48 grid gives 7.223 Pa (0.315% error) and maximum velocity 4.15 × 10⁻⁵ m/s; 96 × 96 gives 7.205 Pa (0.074% error) and 8.45 × 10⁻⁶ m/s. Equilibrium verification, not oscillation validation.": "水と空気、R = 0.01 m、σ = 0.072 N/m、g = 0、t = 0.01 s。ラプラス基準値7.2 Pa。48 × 48格子では7.223 Pa（誤差0.315%）、最大流速4.15 × 10⁻⁵ m/s。96 × 96格子では7.205 Pa（誤差0.074%）、8.45 × 10⁻⁶ m/s。平衡状態の検証であり、振動の妥当性確認ではありません。",
   "Zero: circular droplet at rest (up to 0.2 s). Above zero: exploratory early relaxation (up to 0.05 s), with no oscillation-frequency validation. Compare σ = 0 and σ > 0.": "ゼロ：静止円形液滴（最大0.2 s）。ゼロより大きい場合：初期緩和の探索（最大0.05 s、振動周波数は未検証）。σ = 0とσ > 0を比較してください。",
-  "Case time limit reached. Capture the result or restart with other parameters.": "このケースの時間上限に達しました。結果を保存するか、別のパラメータで再開してください。"
+  "Case time limit reached. Capture the result or restart with other parameters.": "このケースの時間上限に達しました。結果を保存するか、別のパラメータで再開してください。",
+  "Accepted geometric correction (%)": "採用された幾何学的補正 (%)",
+  "Advection verification: vortex reversal": "移流の検証：渦流の反転",
+  "Algebraic": "代数型",
+  "Algebraic VOF (FCT)": "代数型VOF (FCT)",
+  "Compare methods with all other parameters unchanged. Capture results A and B to assess interface sharpness and conservation. PLIC reconstructs a line in mixed cells; the FCT limiter ensures bounded shared fluxes.": "他のパラメータを変えずに手法を比較してください。結果AとBを保存して界面の鮮明さと保存性を評価できます。PLICは混合セル内の界面を直線として再構成し、FCTリミッタが共有流束の有界性を確保します。",
+  "Hybrid geometric PLIC–FCT advection": "ハイブリッド幾何学的PLIC–FCT移流",
+  "Hybrid geometric VOF (PLIC–FCT)": "ハイブリッド幾何学的VOF (PLIC–FCT)",
+  "Interface transport": "界面輸送",
+  "Prescribed velocity with zero discrete divergence, initially circular droplet and return to the initial state. L1 error relative to droplet area:": "離散発散がゼロの所定速度場で、初期円形液滴を初期状態へ戻します。液滴面積に対する相対L1誤差：",
+  "The geometric mode reconstructs the interface in each mixed cell as a straight line. The normal comes from the weighted Youngs gradient; position c preserves liquid fraction. Liquid area in face-swept strips is calculated exactly; a multidimensional FCT limiter controls possible overshoots. Accepted liquid flux is also used for mass and momentum transport. This is a hybrid formulation, not pure geometric VOF.": "幾何学モードでは各混合セルの界面を直線として再構成します。法線はYoungsの重み付き勾配から求め、位置cは液相率を保存します。セル面が掃引する帯状領域の液相面積を厳密に計算し、多次元FCTリミッタで過大値を抑えます。採用された液相流束は質量・運動量輸送にも使用します。純粋な幾何学的VOFではなくハイブリッド定式化です。",
+  "This numerical test isolates interface transport. It is not experimental validation of the coupled flow. The capillary formulation remains limited to the verified conditions of the previous version.": "この数値試験は界面輸送だけを分離して検証するもので、連成流れの実験的妥当性確認ではありません。毛管現象の定式化は前版で検証された条件に限定されます。",
+  "In algebraic mode, alpha transport uses conservative limited fluxes (FCT), consistent mass flux in momentum transport, and a variable-density pressure projection. This mode does not reconstruct a PLIC interface.": "代数型モードでは、αの輸送に保存的な制限付き流束（FCT）、運動量輸送と整合する質量流束、可変密度の圧力投影を用います。このモードではPLIC界面を再構成しません。"
 }

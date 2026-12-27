@@ -44,7 +44,7 @@
       if(s.mask[i])continue;
       const speed=Math.hypot(s.u[i],s.v[i]);if(finite(speed))maxSpeed=Math.max(maxSpeed,speed);
       if(field==='mesh')continue;
-      const q=sampleField(s,field,i);
+      const q=field==='speed'?speed:sampleField(s,field,i);
       if(finite(q)){actualMin=Math.min(actualMin,q);actualMax=Math.max(actualMax,q);count++}
     }
     const units=FIELDS[field].units;
@@ -119,7 +119,7 @@
       this.canvas=canvas;this.ctx=canvas.getContext('2d',{alpha:false});this.scratch=makeScratch(canvas);
       this.sc=this.scratch&&this.scratch.getContext('2d',{alpha:false});this.pixels=null;this.plot=null;
       this.particles=[];this.particleTime=null;this.domainKey='';this.randomState=123456789;
-      this.lastStats=null;this.lastSnapshot=null;
+      this.lastStats=null;this.lastSnapshot=null;this.rangeCache=null;this.rasterCache=null;
     }
     fit(s){
       const c=this.canvas,r=c.getBoundingClientRect();
@@ -152,6 +152,10 @@
       if(!this.pixels||this.scratch.width!==s.nx||this.scratch.height!==s.ny){
         this.scratch.width=s.nx;this.scratch.height=s.ny;this.pixels=this.sc.createImageData(s.nx,s.ny);
       }
+      // A snapshot is immutable after transfer from the worker. Repaint overlays
+      // or resize without rebuilding identical cell pixels.
+      const previous=this.rasterCache;
+      if(previous&&previous.snapshot===s&&previous.field===stats.field&&previous.min===stats.min&&previous.max===stats.max)return true;
       const p=this.pixels.data,field=stats.field,table=field==='liquid'?LUT.liquid:field==='temperature'?LUT.thermal:FIELDS[field].signed?LUT.diverging:LUT.sequential;
       for(let j=0;j<s.ny;j++)for(let i=0;i<s.nx;i++){
         const k=j*s.nx+i,idx=((s.ny-1-j)*s.nx+i)*4;
@@ -165,7 +169,7 @@
         }
         p[idx+3]=255;
       }
-      this.sc.putImageData(this.pixels,0,0);return true;
+      this.sc.putImageData(this.pixels,0,0);this.rasterCache={snapshot:s,field:stats.field,min:stats.min,max:stats.max};return true;
     }
     mesh(s){
       const c=this.ctx,p=this.plot;
@@ -281,7 +285,7 @@
     clear(){
       if(!this.ctx)return;
       const c=this.canvas;this.ctx.setTransform(1,0,0,1,0,0);this.ctx.fillStyle='#edf3f0';
-      this.ctx.fillRect(0,0,c.width,c.height);this.plot=null;this.particleTime=null;this.particles=[];
+      this.ctx.fillRect(0,0,c.width,c.height);this.plot=null;this.particleTime=null;this.particles=[];this.rangeCache=null;this.rasterCache=null;this.lastSnapshot=null;
     }
     // Marching squares on actual cell-centre α values, linear crossing
     // interpolation. This is only a contour of the computed field, not a
@@ -310,7 +314,9 @@
         this.clear();this.lastSnapshot=null;
         return {min:null,max:null,field:opts.field,units:FIELDS[opts.field].units,maxSpeed:0};
       }
-      const s=snapshot,stats=fieldRange(s,opts.field);
+      const s=snapshot;
+      if(this.rangeCache?.snapshot!==s||this.rangeCache.field!==opts.field)this.rangeCache={snapshot:s,field:opts.field,stats:fieldRange(s,opts.field)};
+      const stats={...this.rangeCache.stats};
       if(opts.range && finite(opts.range.min) && finite(opts.range.max) && opts.range.min<=opts.range.max && opts.field!=='mesh'){stats.min=opts.range.min;stats.max=opts.range.max;}
       this.lastStats=stats;this.lastSnapshot=s;
       if(!this.fit(s))return stats;

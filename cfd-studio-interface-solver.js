@@ -3,14 +3,15 @@
  * consistent mass and momentum advection, Newtonian viscous stress, gravity,
  * variable-coefficient pressure projection via MIC-preconditioned CG.
  * Optional balanced-force CSF for an interior liquid droplet; height-function
- * curvature plus filtered-normal fallback. No PLIC or contact-angle model.
+ * curvature plus filtered-normal fallback. Optional hybrid PLIC–FCT
+ * transport uses geometric donor strips; no contact-angle model.
  * SI units; unit out-of-plane depth; pressure is zero-mean gauge pressure.
  */
 (function(root,factory){
- const api=factory();
+ const api=factory(typeof module==='object'&&module.exports?require('./cfd-studio-plic.js'):root.CFDStudioPLIC);
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.CFDStudioInterfaceSolver=api;
-})(typeof globalThis==='undefined'?this:globalThis,function(){
+})(typeof globalThis==='undefined'?this:globalThis,function(PLIC){
 'use strict';
 const CASES=['dam-break','bubble','stratified','droplet'],clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 function finite(value,name,min,max){if(!Number.isFinite(value)||value<min||value>max)throw Error(name+' out of range');return value}
@@ -21,7 +22,8 @@ function create(input={}){
  if(!Number.isInteger(nx)||!Number.isInteger(ny))throw Error('Grid dimensions must be integers');
  const lx=finite(input.lx??(drop?.04:caseId==='bubble'?.6:1.2),'lx',.01,20),ly=finite(input.ly??(drop?.04:.6),'ly',.01,20);
  if(input.obstacles!=null&&(!Array.isArray(input.obstacles)||input.obstacles.length))throw Error('Interface tank does not support obstacles');
- const raw=input.vof??{},rhoL=finite(raw.rhoL??998.2,'liquid density',1,20000),rhoG=finite(raw.rhoG??1.204,'gas density',.1,20000);
+ const raw=input.vof??{},transport=raw.transport??'algebraic';if(!['algebraic','plic'].includes(transport)||transport==='plic'&&!PLIC)throw Error('Unsupported geometric transport');
+ const rhoL=finite(raw.rhoL??998.2,'liquid density',1,20000),rhoG=finite(raw.rhoG??1.204,'gas density',.1,20000);
  if(rhoL<rhoG||rhoL/rhoG>1000+1e-10)throw Error('Density ratio must be between 1 and 1000');
  const muL=finite(raw.muL??.001002,'liquid dynamic viscosity',1e-6,10),muG=finite(raw.muG??1.81e-5,'gas dynamic viscosity',1e-6,10),gravity=finite(raw.gravity??(drop?0:9.81),'gravity',0,20),sigma=finite(raw.sigma??(drop?.072:0),'surface tension',0,drop?.2:0);
  const fill=finite(raw.fill??(caseId==='bubble'?.25:caseId==='dam-break'?.75:.5),'initial fill',drop?.35:caseId==='bubble'?.08:.1,drop?.65:caseId==='bubble'?.4:.9);
@@ -31,7 +33,7 @@ function create(input={}){
  if(perturbation>=Math.min(fill,1-fill)&&perturbation>0)throw Error('Perturbation crosses tank boundary');
  const radius=.5*fill*Math.min(lx,ly),rx=radius*(1+deformation),ry=radius/(1+deformation);
  if(drop&&(rx>=.48*lx||ry>=.48*ly||Math.min(rx/(lx/nx),ry/(ly/ny))<6))throw Error('Drop requires a resolved interface separated from tank walls');
- const cfg=Object.freeze({caseId,nx,ny,lx,ly,rho:rhoL,nu:muL/rhoL,U:Math.max(Math.sqrt(gravity*ly),drop?Math.sqrt(sigma/(rhoL*radius)):.01,.01),obstacles:Object.freeze([]),vof:Object.freeze({rhoL,rhoG,muL,muG,gravity,sigma,fill,perturbation,...(drop?{deformation}:{})})});
+ const cfg=Object.freeze({caseId,nx,ny,lx,ly,rho:rhoL,nu:muL/rhoL,U:Math.max(Math.sqrt(gravity*ly),drop?Math.sqrt(sigma/(rhoL*radius)):.01,.01),obstacles:Object.freeze([]),vof:Object.freeze({rhoL,rhoG,muL,muG,gravity,sigma,fill,perturbation,...(drop?{deformation}:{}),...(transport==='plic'?{transport}:{})})});
  const n=nx*ny,us=nx+1,nu=(nx+1)*ny,nv=nx*(ny+1),ns=(nx+1)*(ny+1);
  const dx=lx/nx,dy=ly/ny,ix=1/dx,iy=1/dy,ix2=ix*ix,iy2=iy*iy,h=Math.min(dx,dy),area=dx*dy,deltaRho=rhoL-rhoG,deltaMu=muL-muG,speedScale=cfg.U;
  let alpha=new Float64Array(n),alphaNew=new Float64Array(n),u=new Float64Array(nu),v=new Float64Array(nv),un=new Float64Array(nu),vn=new Float64Array(nv);
@@ -43,7 +45,7 @@ function create(input={}){
  const q=new Float64Array(n),p=new Float64Array(n),rhs=new Float64Array(n),r=new Float64Array(n),z=new Float64Array(n),dir=new Float64Array(n),Ad=new Float64Array(n),forward=new Float64Array(n);
  const cellU=new Int32Array(n),mask=new Uint8Array(n);
  const smooth=sigma?new Float64Array(n):null,temp=sigma?new Float64Array(n):null,nxField=sigma?new Float64Array(n):null,nyField=sigma?new Float64Array(n):null,magField=sigma?new Float64Array(n):null,kappa=sigma?new Float64Array(n):null,rawK=sigma?new Float64Array(n):null,hf=sigma?new Uint8Array(n):null;
- let hfCoverage=0,meanCurvature=null,maxCurvature=null;
+ let hfCoverage=0,meanCurvature=null,maxCurvature=null,geometricAcceptance=1;const geometric=transport==='plic'?PLIC.createTransport(nx,ny,dx,dy):null;
  const ui=(i,j)=>j*us+i,vi=(i,j)=>j*nx+i,ci=(i,j)=>j*nx+i;
  let time=0,steps=0,lastDt=0,cfl=0,divRms=0,divMax=0,maxSpeed=0,pResidual=0,pIterations=0,stable=true,reason='',roundoffRepair=0,maxBoundExcess=0,maxRawVolumeError=0,initialSum=0,volumeError=0,diffusionNumber=0,massImbalance=0;
  // Exact cell/ellipse intersection by integrating clipped vertical segments.
@@ -83,6 +85,7 @@ function create(input={}){
  // a centred candidate corrected by shared, multidimensional FCT face
  // limiters (Zalesak-type). It is not geometrical VOF or PLIC.
  function advectVolume(dt){
+  if(geometric)geometricAcceptance=geometric.update(alpha,u,v,dt,alphaNew,fx,fy,true);else{
   plus.fill(0);minus.fill(0);
   for(let j=0;j<ny;j++)for(let i=1;i<nx;i++){
    const c=ci(i,j),k=ui(i,j),speed=u[k],left=alpha[c-1],right=alpha[c];
@@ -110,6 +113,7 @@ function create(input={}){
   for(let j=1;j<ny;j++)for(let i=0;i<nx;i++){
    const c=ci(i,j),a=antiY[c],lim=a>=0?Math.min(rm[c-nx],rp[c]):Math.min(rp[c-nx],rm[c]),b=a*lim;
    alphaNew[c-nx]-=b;alphaNew[c]+=b;fy[c]+=b/(dt*iy);
+  }
   }
   // A finite projection residual permits only roundoff-sized pure-cell
   // overshoots. Correct that tiny residual conservatively and expose its
@@ -319,7 +323,7 @@ function create(input={}){
    for(let i=nx-1;i>=0;i--)if(alpha[i]>=.5){frontX=i===nx-1?lx:((i+.5)+clamp((alpha[i]-.5)/(alpha[i]-alpha[i+1]),0,1))*dx;break}
   }
   const pressureJump=drop&&nL&&nG&&steps?pL/nL-pG/nG:null,laplaceReference=drop? sigma/Math.sqrt(sum*area/Math.PI):null;
-  return {liquidVolume:sum*area,initialLiquidVolume:initialSum*area,gasVolume:gas*area,volumeError:(sum-initialSum)/initialSum,alphaMin:amin,alphaMax:amax,interfaceCells:inter,frontX,gasCentroidX:gas?gx/gas:null,gasCentroidY:gas?gy/gas:null,liquidCentroidX:sum?lxSum/sum:null,liquidCentroidY:sum?lySum/sum:null,densityRatio:rhoL/rhoG,roundoffRepair,roundoffRepairRelative:roundoffRepair/(initialSum*area),maxRawVolumeError,maxBoundExcess,kineticEnergy:ke*area,momentumX:momentumX*area,momentumY:momentumY*area,...(drop?{sigma,pressureJump,laplaceReference,laplaceError:deformation===0&&sigma&&pressureJump!==null?(pressureJump-laplaceReference)/laplaceReference:null,spuriousVelocity:deformation===0&&gravity===0?maxSpeed:null,capillaryNumber:sigma?muL*maxSpeed/sigma:null,hfCoverage:sigma?hfCoverage:null,meanCurvature,maxCurvature,shapeRatio:sum&&myy?Math.sqrt(mxx/myy):null,capillaryDt:sigma?.25*Math.sqrt((rhoL+rhoG)*h**3/(2*Math.PI*sigma)):null}:{})};
+  return {liquidVolume:sum*area,initialLiquidVolume:initialSum*area,gasVolume:gas*area,volumeError:(sum-initialSum)/initialSum,alphaMin:amin,alphaMax:amax,interfaceCells:inter,frontX,gasCentroidX:gas?gx/gas:null,gasCentroidY:gas?gy/gas:null,liquidCentroidX:sum?lxSum/sum:null,liquidCentroidY:sum?lySum/sum:null,densityRatio:rhoL/rhoG,...(geometric?{geometricAcceptance}:{}),roundoffRepair,roundoffRepairRelative:roundoffRepair/(initialSum*area),maxRawVolumeError,maxBoundExcess,kineticEnergy:ke*area,momentumX:momentumX*area,momentumY:momentumY*area,...(drop?{sigma,pressureJump,laplaceReference,laplaceError:deformation===0&&sigma&&pressureJump!==null?(pressureJump-laplaceReference)/laplaceReference:null,spuriousVelocity:deformation===0&&gravity===0?maxSpeed:null,capillaryNumber:sigma?muL*maxSpeed/sigma:null,hfCoverage:sigma?hfCoverage:null,meanCurvature,maxCurvature,shapeRatio:sum&&myy?Math.sqrt(mxx/myy):null,capillaryDt:sigma?.25*Math.sqrt((rhoL+rhoG)*h**3/(2*Math.PI*sigma)):null}:{})};
  }
  function snapshot(){
   const cu=new Float32Array(n),cv=new Float32Array(n),cp=new Float32Array(n),omega=new Float32Array(n),liquid=new Float32Array(alpha);
@@ -330,5 +334,5 @@ function create(input={}){
  if(sigma)curvature(alpha);metrics();
  return Object.freeze({config:cfg,step(count=1,endTime=Infinity){const countSteps=finite(count,'step count',0,1000000);if(!Number.isInteger(countSteps))throw Error('step count must be integral');if(endTime!==Infinity)finite(endTime,'end time',0,1e9);if(drop)endTime=Math.min(endTime,deformation>0?.05:.2);for(let i=0;i<countSteps&&stable&&endTime-time>1e-12*Math.max(1,Math.abs(time));i++)stepOne(endTime-time);return snapshot()},snapshot,faceSnapshot(){return {u:u.slice(),v:v.slice(),density:density.slice(),alpha:alpha.slice(),nx,ny,dx,dy}}});
 }
-return Object.freeze({version:'1.1.0',create});
+return Object.freeze({version:'2.0.0',create});
 });
