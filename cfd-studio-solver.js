@@ -4,10 +4,10 @@
  * Uniform Cartesian cells; solid boundaries are stair-stepped, not immersed
  * boundary interpolation. SI units; pressure is gauge pressure. */
 (function(root,factory){
-  const api=factory();
+  const api=factory(typeof module==='object'&&module.exports?require('./cfd-studio-dpm.js'):root.CFDStudioDPM);
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.CFDStudioSolver=api;
-})(typeof globalThis==='undefined'?this:globalThis,function(){
+})(typeof globalThis==='undefined'?this:globalThis,function(DPM){
 'use strict';
 const CASES=['channel','cavity','obstacle','step','free','wind'], SHAPES=['circle','rectangle','triangle'];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -69,8 +69,10 @@ function create(input={}){
   const thermal=mode==='off'?null:{mode,alpha:finite(raw.alpha,'thermal diffusivity',1e-10,10),cold:finite(raw.cold,'cold wall temperature',200,500),hot:finite(raw.hot,'hot wall temperature',200,600),beta:mode==='natural'?finite(raw.beta,'thermal expansion',0,.02):0};
   if(thermal){if(!(thermal.hot>thermal.cold)||thermal.hot-thermal.cold>100)throw Error('Temperature difference out of range');if(mode==='natural'&&(!cavity||thermal.beta*(thermal.hot-thermal.cold)>.1||9.81*thermal.beta*(thermal.hot-thermal.cold)*ly**3/(nu*thermal.alpha)>1e4+1e-7))throw Error('Natural convection requires a closed cavity and Ra ≤ 10000, βΔT ≤ 0.1');cfg.thermal=Object.freeze(thermal)}
   const buoyancy=mode==='natural'?9.81*thermal.beta*(thermal.hot-thermal.cold):0,lid=mode==='natural'?0:U;
-  const pp=input.particle,particle=pp?.enabled===true?{enabled:true,diameter:finite(pp.diameter,'particle diameter',1e-6,.005),density:finite(pp.density,'particle density',.01,20000),gravity:pp.gravity!==false,count:finite(pp.count??64,'particle count',8,128)}:null;
-  if(particle){if(!Number.isInteger(particle.count))throw Error('Invalid particle count');cfg.particle=Object.freeze(particle)}
+  const pp=input.particle,advanced=pp?.enabled===true&&pp.mode==='dpm';
+  if(advanced&&(U<.05||U>5||lx!==2||ly!==1||![[48,24],[96,48],[160,80]].some(([x,y])=>x===nx&&y===ny)))throw Error('DPM requires supported open geometry, mesh and inlet speed');
+  const particle=advanced?DPM.normalize(pp):pp?.enabled===true?{enabled:true,diameter:finite(pp.diameter,'particle diameter',1e-6,.005),density:finite(pp.density,'particle density',.01,20000),gravity:pp.gravity!==false,count:finite(pp.count??64,'particle count',8,128)}:null;
+  if(particle){if(!advanced&&!Number.isInteger(particle.count))throw Error('Invalid particle count');cfg.particle=Object.freeze(particle)}
   const parcels=[],tauP=particle?particle.density*particle.diameter**2/(18*rho*nu):0,gravityP=particle?.gravity?-9.81*(1-rho/particle.density):0;let maxParticleRe=0;
   const {mask,obstacles,fluid}=geometry(cfg);cfg.obstacles=Object.freeze(obstacles.map(o=>Object.freeze(o)));
   const dx=lx/nx,dy=ly/ny,ix=1/dx,iy=1/dy,ix2=ix*ix,iy2=iy*iy,n=nx*ny,us=nx+1;
@@ -207,8 +209,9 @@ function create(input={}){
     for(let b=0;b<2;b++)for(let a=0;a<2;a++){const i=a?i1:i0,j=b?j1:j0,c=j*nx+i,w=(a?fx-i0:1-(fx-i0))*(b?fy-j0:1-(fy-j0));if(mask[c]||!w)continue;su+=w*.5*(u[ui(i,j)]+u[ui(i+1,j)]);sv+=w*.5*(v[vi(i,j)]+v[vi(i,j+1)]);sum+=w}
     return sum?{u:su/sum,v:sv/sum}:null;
   }
+  const dpm=advanced?DPM.create({cfg,mask,profile,carrier,relax:particleRelax}):null;
   function initParticles(){
-    if(!particle)return;const available=[];for(let j=0;j<ny;j++)if(!mask[j*nx])available.push(j);
+    if(!particle||dpm)return;const available=[];for(let j=0;j<ny;j++)if(!mask[j*nx])available.push(j);
     for(let k=0;k<particle.count;k++){
       let x,y;
       if(cavity){const m=Math.ceil(Math.sqrt(particle.count));x=(.15+.7*((k%m+.5)/m))*lx;y=(.15+.7*((Math.floor(k/m)+.5)/m))*ly;}
@@ -217,6 +220,7 @@ function create(input={}){
     }
   }
   function advanceParticles(dt){
+    if(dpm){dpm.advance(dt,time);return}
     if(!particle)return;
     const length=.23*Math.min(dx,dy);
     for(const p of parcels){
@@ -241,6 +245,7 @@ function create(input={}){
     }
   }
   function particleStats(){
+    if(dpm)return dpm.snapshot(time);
     if(!particle)return null;const out=new Float32Array(parcels.length*5),stats={active:0,deposited:0,escaped:0,invalid:0,maxRe:maxParticleRe,tau:tauP};
     for(let i=0;i<parcels.length;i++){const p=parcels[i];out.set([p.x,p.y,p.u,p.v,p.state],5*i);stats[['active','deposited','escaped','invalid'][p.state]]++}
     return {particles:out,particleStats:stats};

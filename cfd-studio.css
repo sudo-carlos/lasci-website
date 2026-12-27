@@ -372,3 +372,28 @@
 
 .studio-time-control #studioTimeFeedback{flex-basis:100%;color:#9c392c;font-weight:600}
 .studio-time-control #studioTimeFeedback:empty{display:none}
+
+/* DPM controls and quantitative wall map use the same visual language as VOF. */
+.studio-dpm-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 13px;align-items:end}
+#studioDPMMap{display:block;width:100%;height:auto;background:#f1f7f4;border:1px solid #ccdcd3;border-radius:8px}
+.studio-dpm-colorbar{display:flex;align-items:center;gap:8px;margin:8px 0;color:#345951;font-size:12px}
+.studio-dpm-colorbar i{display:block;flex:1;min-width:30px;height:9px;border-radius:5px;background:linear-gradient(90deg,#326b9e,#64b1a1,#f0ca62,#c54c3d)}
+.studio-dpm-hist{margin-top:18px;padding-top:12px;border-top:1px solid #dbe8e0}.studio-dpm-hist h4{margin:0 0 8px;font-size:15px}
+.studio-dpm-hist svg{display:block;width:100%;height:auto;max-width:500px;margin:0 auto}
+.studio-dpm-warning{padding:10px 12px;background:#fcf5e6;border-left:3px solid #b77d32;color:#6c4f28;font-size:13px;line-height:1.5;border-radius:4px}
+.studio-dpm-panel .studio-analysis-actions{display:flex;gap:9px;flex-wrap:wrap}
+@media(max-width:580px){.studio-dpm-fields{grid-template-columns:minmax(0,1fr)}}
+.studio-dpm-fields[hidden]{display:none!important}.studio-dpm-chart{min-width:0}
+
+/* Three independent physics families, same responsive case grid. */
+.studio-model-switch{grid-template-columns:repeat(3,minmax(0,1fr));max-width:900px}
+.studio-particle-card{margin-bottom:14px}
+.studio-particle-card[hidden],#studioInertialOverlay[hidden]{display:none!important}
+.studio-particle-grid{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:22px;align-items:start}
+.studio-particle-grid:has(#studioDPMSettings[hidden]){grid-template-columns:minmax(0,1fr)}
+.studio-particle-grid h4{margin:6px 0 10px;color:#285850;font-size:15px}
+.studio-particle-grid .studio-input{margin:8px 0}
+#studioDPMSettings{border-inline-start:1px solid #dce7df;padding-inline-start:20px;min-width:0}
+#studioDPMSettings[hidden]{display:none!important}
+@media(max-width:820px){.studio-particle-grid{grid-template-columns:minmax(0,1fr);gap:12px}#studioDPMSettings{border-inline-start:0;border-top:1px solid #dce7df;padding:12px 0 0}}
+@media(max-width:580px){.studio-model-button{flex-direction:column;gap:4px;font-size:12px;min-height:55px;padding:6px 4px}.studio-model-button small{font-size:10px;padding:2px 4px}}
