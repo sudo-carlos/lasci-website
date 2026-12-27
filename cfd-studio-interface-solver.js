@@ -13,7 +13,7 @@
  else root.CFDStudioInterfaceSolver=api;
 })(typeof globalThis==='undefined'?this:globalThis,function(PLIC){
 'use strict';
-const CASES=['dam-break','bubble','stratified','droplet','hysing1'],clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const CASES=['dam-break','bubble','stratified','droplet','hysing1','waves'],clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 function finite(value,name,min,max){if(!Number.isFinite(value)||value<min||value>max)throw Error(name+' out of range');return value}
 // Small-deformation water/air benchmark; do not extrapolate its horizon
 // to other liquid properties, radii, surface tensions or transport modes.
@@ -23,29 +23,31 @@ function oscillationBenchmark(c){
 function oscillationHorizon(c){return c?.caseId==='droplet'?(oscillationBenchmark(c)?.35:c.vof?.deformation>0?.05:.2):Infinity}
 function create(input={}){
  const caseId=input.caseId??'dam-break';if(!CASES.includes(caseId))throw Error('Unsupported interface case');
- const drop=caseId==='droplet',hysing=caseId==='hysing1';
- const nx=finite(input.nx??(hysing?48:drop?48:64),'nx',8,160),ny=finite(input.ny??(hysing?96:drop?48:32),'ny',8,160);
+ const drop=caseId==='droplet',hysing=caseId==='hysing1',wave=caseId==='waves';
+ const nx=finite(input.nx??(hysing||wave?48:drop?48:64),'nx',8,160),ny=finite(input.ny??(hysing?96:wave?24:drop?48:32),'ny',8,160);
  if(!Number.isInteger(nx)||!Number.isInteger(ny))throw Error('Grid dimensions must be integers');
- const lx=finite(input.lx??(hysing?1:drop?.04:caseId==='bubble'?.6:1.2),'lx',.01,20),ly=finite(input.ly??(hysing?2:drop?.04:.6),'ly',.01,20);
+ const lx=finite(input.lx??(hysing?1:(wave||drop)?.04:caseId==='bubble'?.6:1.2),'lx',.01,20),ly=finite(input.ly??(hysing?2:wave?.02:drop?.04:.6),'ly',.01,20);
  if(input.obstacles!=null&&(!Array.isArray(input.obstacles)||input.obstacles.length))throw Error('Interface tank does not support obstacles');
- const raw=input.vof??{},transport=raw.transport??(hysing?'plic':'algebraic');if(!['algebraic','plic'].includes(transport)||transport==='plic'&&!PLIC)throw Error('Unsupported geometric transport');
+ const raw=input.vof??{},wavePreset=wave?(raw.wavePreset??'gravity'):null,transport=raw.transport??(hysing||wave?'plic':'algebraic');if(wave&&!['gravity','capillary','combined'].includes(wavePreset))throw Error('Unsupported wave benchmark');if(!['algebraic','plic'].includes(transport)||transport==='plic'&&!PLIC)throw Error('Unsupported geometric transport');
  const rhoL=finite(raw.rhoL??(hysing?1000:998.2),'liquid density',1,20000),rhoG=finite(raw.rhoG??(hysing?100:1.204),'gas density',.1,20000);
  if(rhoL<rhoG||rhoL/rhoG>1000+1e-10)throw Error('Density ratio must be between 1 and 1000');
- const muL=finite(raw.muL??(hysing?10:.001002),'liquid dynamic viscosity',1e-6,10),muG=finite(raw.muG??(hysing?1:1.81e-5),'gas dynamic viscosity',1e-6,10),gravity=finite(raw.gravity??(hysing?.98:drop?0:9.81),'gravity',0,20),sigma=finite(raw.sigma??(hysing?24.5:drop?.072:0),'surface tension',0,hysing?24.5:drop?.2:0);
+ const muL=finite(raw.muL??(hysing?10:.001002),'liquid dynamic viscosity',1e-6,10),muG=finite(raw.muG??(hysing?1:1.81e-5),'gas dynamic viscosity',1e-6,10),gravity=finite(raw.gravity??(hysing?.98:(wave&&wavePreset==='capillary')||drop?0:9.81),'gravity',0,20),sigma=finite(raw.sigma??(hysing?24.5:(drop||wave&&wavePreset!=='gravity')?.072:0),'surface tension',0,hysing?24.5:(wave||drop)?.2:0);
  const fill=finite(raw.fill??(caseId==='bubble'?.25:caseId==='dam-break'?.75:.5),'initial fill',drop?.35:caseId==='bubble'?.08:.1,drop?.65:caseId==='bubble'?.4:.9);
- const perturbation=finite(raw.perturbation??0,'interface perturbation',0,.1),deformation=finite(raw.deformation??0,'drop deformation',0,drop?.3:0);
+ const perturbation=finite(raw.perturbation??(wave?.025:0),'interface perturbation',0,.1),deformation=finite(raw.deformation??0,'drop deformation',0,drop?.3:0);
  if(hysing&&(lx!==1||ly!==2||ny!==2*nx||![48,80].includes(nx)||transport!=='plic'||rhoL!==1000||rhoG!==100||muL!==10||muG!==1||gravity!==.98||sigma!==24.5||fill!==.5||perturbation!==0||deformation!==0))throw Error('Hysing case 1 requires its fixed reference conditions');
+ if(wave&&(lx!==.04||ly!==.02||nx!==2*ny||![48,96,160].includes(nx)||transport!=='plic'||rhoL!==998.2||rhoG!==1.204||muL!==.001002||muG!==1.81e-5||gravity!==(wavePreset==='capillary'?0:9.81)||sigma!==(wavePreset==='gravity'?0:.072)||fill!==.5||perturbation!==.025||deformation!==0))throw Error('Standing wave requires fixed benchmark conditions');
  if(drop&&gravity!==0)throw Error('Capillary droplet requires zero gravity');
- if(caseId!=='stratified'&&perturbation!==0)throw Error('Perturbation is supported only for stratified interface');
+ if(caseId!=='stratified'&&!wave&&perturbation!==0)throw Error('Perturbation is supported only for stratified interface');
  if(perturbation>=Math.min(fill,1-fill)&&perturbation>0)throw Error('Perturbation crosses tank boundary');
  const radius=.5*fill*Math.min(lx,ly),rx=radius*(1+deformation),ry=radius/(1+deformation);
  if(drop&&(rx>=.48*lx||ry>=.48*ly||Math.min(rx/(lx/nx),ry/(ly/ny))<6))throw Error('Drop requires a resolved interface separated from tank walls');
- const cfg=Object.freeze({caseId,nx,ny,lx,ly,rho:rhoL,nu:muL/rhoL,U:Math.max(Math.sqrt(gravity*ly),drop?Math.sqrt(sigma/(rhoL*radius)):.01,.01),obstacles:Object.freeze([]),vof:Object.freeze({rhoL,rhoG,muL,muG,gravity,sigma,fill,perturbation,...(drop?{deformation}:{}),...(transport==='plic'?{transport}:{})})});
- const benchmarkEligible=oscillationBenchmark(cfg),horizonS=oscillationHorizon(cfg),track=drop&&transport==='plic'&&deformation>0&&sigma>0;
- const omegaReference=track?Math.sqrt(6*sigma/((rhoL+rhoG)*radius**3)):null,referenceFrequencyHz=track?omegaReference/(2*Math.PI):null,referencePeriodS=track?2*Math.PI/omegaReference:null;
+ const cfg=Object.freeze({caseId,nx,ny,lx,ly,rho:rhoL,nu:muL/rhoL,U:Math.max(Math.sqrt(gravity*ly),drop?Math.sqrt(sigma/(rhoL*radius)):.01,.01),obstacles:Object.freeze([]),vof:Object.freeze({rhoL,rhoG,muL,muG,gravity,sigma,fill,perturbation,...(drop?{deformation}:{}),...(transport==='plic'?{transport}:{}),...(wave?{wavePreset}:{})})});
+ const waveK=wave?2*Math.PI/lx:null,waveDepthL=wave?fill*ly:null,waveDepthG=wave?(1-fill)*ly:null,waveGravity=wave?(rhoL-rhoG)*gravity*waveK:null,waveCapillary=wave?sigma*waveK**3:null,waveDenom=wave?rhoL/Math.tanh(waveK*waveDepthL)+rhoG/Math.tanh(waveK*waveDepthG):null,waveOmega=wave?Math.sqrt((waveGravity+waveCapillary)/waveDenom):null,wavePeriod=wave?2*Math.PI/waveOmega:null;
+ const benchmarkEligible=oscillationBenchmark(cfg),horizonS=wave?1.15*wavePeriod:oscillationHorizon(cfg),trackDrop=drop&&transport==='plic'&&deformation>0&&sigma>0,track=trackDrop||wave;
+ const omegaReference=wave?waveOmega:trackDrop?Math.sqrt(6*sigma/((rhoL+rhoG)*radius**3)):null,referenceFrequencyHz=track?omegaReference/(2*Math.PI):null,referencePeriodS=track?2*Math.PI/omegaReference:null;
  // Leading-order bulk viscous dissipation evaluated on unbounded potential
  // fields, not a no-slip finite-square eigenvalue or a damping validation.
- const weakViscousDampingEstimate=track?4*(muL+3*muG)/((rhoL+rhoG)*radius**2):null;
+ const weakViscousDampingEstimate=trackDrop?4*(muL+3*muG)/((rhoL+rhoG)*radius**2):null;
  let quad=null,initialQuadrupole=null,firstNegativePeak=null,firstPositivePeak=null,zeroCross1=null,zeroCross2=null,older=null,previousSample=null;
  const n=nx*ny,us=nx+1,nu=(nx+1)*ny,nv=nx*(ny+1),ns=(nx+1)*(ny+1);
  const dx=lx/nx,dy=ly/ny,ix=1/dx,iy=1/dy,ix2=ix*ix,iy2=iy*iy,h=Math.min(dx,dy),area=dx*dy,deltaRho=rhoL-rhoG,deltaMu=muL-muG,speedScale=cfg.U;
@@ -57,12 +59,13 @@ function create(input={}){
  const pivot=new Float64Array(n),lowerW=new Float64Array(n),lowerS=new Float64Array(n),upperE=new Float64Array(n),upperN=new Float64Array(n);
  const q=new Float64Array(n),p=new Float64Array(n),rhs=new Float64Array(n),r=new Float64Array(n),z=new Float64Array(n),dir=new Float64Array(n),Ad=new Float64Array(n),forward=new Float64Array(n);
  const cellU=new Int32Array(n),mask=new Uint8Array(n);
- const xMoment=track?Float64Array.from({length:nx},(_,i)=>((i+.5)*dx-.5*lx)**2):null,yMoment=track?Float64Array.from({length:ny},(_,j)=>((j+.5)*dy-.5*ly)**2):null;
+ const xMoment=trackDrop?Float64Array.from({length:nx},(_,i)=>((i+.5)*dx-.5*lx)**2):null,yMoment=trackDrop?Float64Array.from({length:ny},(_,j)=>((j+.5)*dy-.5*ly)**2):null;
+ const waveCos=wave?Float64Array.from({length:nx},(_,i)=>(Math.sin(waveK*(i+1)*dx)-Math.sin(waveK*i*dx))/(waveK*dx)):null;
  // Track the signed second moments at physical solver steps. This is not
  // a radius extraction or display-cadence estimate. Peak interpolation
  // uses unequal intervals (the final step of a batch may be shortened).
  function sampleOscillation(x2,y2){
-  quad=(x2-y2)/(x2+y2);
+  quad=wave?x2:(x2-y2)/(x2+y2);
   if(initialQuadrupole===null)initialQuadrupole=quad;
   const now={t:time,q:quad};
   if(previousSample){
@@ -86,6 +89,10 @@ function create(input={}){
  function oscillationStats(){
   const measuredPeriodS=firstPositivePeak?.timeS??null;
   return {quadrupole:quad,initialQuadrupole,referenceFrequencyHz,referencePeriodS,weakViscousDampingEstimate,benchmarkEligible,horizonS,measuredPeriodS,measuredFrequencyHz:measuredPeriodS?1/measuredPeriodS:null,zeroCrossingPeriodS:zeroCross2!==null?2*(zeroCross2-zeroCross1):null,effectiveDamping:measuredPeriodS&&firstPositivePeak.quadrupole>0?Math.log(initialQuadrupole/firstPositivePeak.quadrupole)/measuredPeriodS:null,firstNegativePeak:firstNegativePeak?{...firstNegativePeak}:null,firstPositivePeak:firstPositivePeak?{...firstPositivePeak}:null};
+ }
+ function waveStats(){
+  const o=oscillationStats(),peak=p=>p?{timeS:p.timeS,amplitudeM:p.quadrupole}:null;
+  return {preset:wavePreset,amplitudeM:o.quadrupole,initialAmplitudeM:o.initialQuadrupole,referenceFrequencyHz,referencePeriodS,measuredFrequencyHz:o.measuredFrequencyHz,measuredPeriodS:o.measuredPeriodS,zeroCrossingPeriodS:o.zeroCrossingPeriodS,effectiveDamping:o.effectiveDamping,firstNegativePeak:peak(o.firstNegativePeak),firstPositivePeak:peak(o.firstPositivePeak),horizonS,wavelengthM:2*Math.PI/waveK,wavenumber:waveK,gravityContribution:waveGravity/waveDenom,capillaryContribution:waveCapillary/waveDenom,hfCoverage:sigma?hfCoverage:null,volumeError};
  }
  const smooth=sigma?new Float64Array(n):null,temp=sigma?new Float64Array(n):null,nxField=sigma?new Float64Array(n):null,nyField=sigma?new Float64Array(n):null,magField=sigma?new Float64Array(n):null,kappa=sigma?new Float64Array(n):null,rawK=sigma?new Float64Array(n):null,hf=sigma?new Uint8Array(n):null;
  let hfCoverage=0,meanCurvature=null,maxCurvature=null,geometricAcceptance=1;const geometric=transport==='plic'?PLIC.createTransport(nx,ny,dx,dy):null;
@@ -154,9 +161,16 @@ function create(input={}){
    total+=constant*(r-l)+coefficient*ry*(primitive(r)-primitive(l));
   }return clamp(total/area,0,1);
  }
+ function waveFraction(i,j){
+  const left=waveK*i*dx,right=waveK*(i+1)*dx,y0=j*dy,y1=(j+1)*dy,A=perturbation*ly,H=waveDepthL;
+  const pts=[left,right];for(const y of [y0,y1]){const z=(y-H)/A;if(z>-1&&z<1){const q=Math.acos(z);for(const t of [q,2*Math.PI-q])if(t>left&&t<right)pts.push(t);}}
+  pts.sort((a,b)=>a-b);let sum=0;
+  for(let k=1;k<pts.length;k++){const a=pts[k-1],b=pts[k],ht=H+A*Math.cos((a+b)*.5);if(ht>=y1)sum+=(b-a)*dy;else if(ht>y0)sum+=(H-y0)*(b-a)+A*(Math.sin(b)-Math.sin(a));}
+  return clamp(sum/((right-left)*dy),0,1);
+ }
  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
   const c=ci(i,j);cellU[c]=ui(i,j);let a=0;
-  if(caseId==='dam-break'){
+  if(wave){a=waveFraction(i,j)}else if(caseId==='dam-break'){
    a=clamp((.30*lx-i*dx)/dx,0,1)*clamp((fill*ly-j*dy)/dy,0,1);
   }else if(caseId==='stratified'){
    // Exact vertical cut fraction, eight-point horizontal quadrature if perturbed.
@@ -238,7 +252,7 @@ function create(input={}){
   // Newtonian stress divergence, including cross derivatives for variable μ.
   for(let c=0;c<n;c++){const k=cellU[c],mu=viscosity[c];txx[c]=2*mu*(u[k+1]-u[k])*ix;tyy[c]=2*mu*(v[c+nx]-v[c])*iy}
   for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
-   if(hysing&&(i===0||i===nx)){txy[j*us+i]=0;continue}
+   if((hysing||wave)&&(i===0||i===nx)||wave&&(j===0||j===ny)){txy[j*us+i]=0;continue}
    let recip=0,count=0;
    for(let b=-1;b<=0;b++)for(let a=-1;a<=0;a++){const x=i+a,y=j+b;if(x>=0&&x<nx&&y>=0&&y<ny){recip+=1/viscosity[ci(x,y)];count++}}
    const mu=count/recip;
@@ -265,8 +279,10 @@ function create(input={}){
   // intersecting stencil. Liquid height is measured from its pure side.
   function heightEstimate(i,j,vertical,half){
    const ti=vertical?i:j,mi=vertical?j:i,nt=vertical?nx:ny,nm=vertical?ny:nx,dm=vertical?dy:dx,dt=vertical?dx:dy;
-   if(ti<1||ti>=nt-1||mi-half<0||mi+half>=nm)return NaN;
-   const val=(t,m)=>vertical?a[ci(t,m)]:a[ci(m,t)];let sgn=0,H=[0,0,0];
+   if((!wave||!vertical)&&(ti<1||ti>=nt-1)||mi-half<0||mi+half>=nm)return NaN;
+   // At standing-wave sidewalls reflect the neighboring height column
+   // about the wall, preserving the even symmetry / zero slope.
+   const val=(t,m)=>vertical?a[ci(wave?clamp(t,0,nx-1):t,m)]:a[ci(m,t)];let sgn=0,H=[0,0,0];
    for(let b=-1;b<=1;b++){
     const t=ti+b,first=val(t,mi-half),last=val(t,mi+half),orient=first>.995&&last<.005?-1:first<.005&&last>.995?1:0;
     if(!orient||(sgn&&sgn!==orient))return NaN;sgn=orient;
@@ -313,7 +329,7 @@ function create(input={}){
   for(let j=0;j<ny;j++)for(let i=1;i<nx;i++){
    const c=ci(i,j),k=ui(i,j),vel=u[k],rhoOld=.5*(density[c-1]+density[c]),rhoNew=.5*(densityNew[c-1]+densityNew[c]);
    const mw=.5*(mx[k-1]+mx[k]),me=.5*(mx[k]+mx[k+1]),ms=.5*(my[c-1]+my[c]),mn=.5*(my[c-1+nx]+my[c+nx]);
-   const ub=j>0?u[k-us]:-vel,ut=j<ny-1?u[k+us]:-vel;
+   const ub=j>0?u[k-us]:wave?vel:-vel,ut=j<ny-1?u[k+us]:wave?vel:-vel;
    const conv=(me*(me>=0?vel:u[k+1])-mw*(mw>=0?u[k-1]:vel))*ix+(mn*(mn>=0?vel:ut)-ms*(ms>=0?ub:vel))*iy;
    const stress=(txx[c]-txx[c-1])*ix+(txy[k+us]-txy[k])*iy;
    un[k]=(rhoOld*vel+dt*(stress-conv+(sigma?sigma*faceCurvature(c-1,c)*(alphaNew[c]-alphaNew[c-1])*ix:0)))/rhoNew;
@@ -321,7 +337,7 @@ function create(input={}){
   for(let j=1;j<ny;j++)for(let i=0;i<nx;i++){
    const c=ci(i,j),k=ui(i,j),vel=v[c],rhoOld=.5*(density[c-nx]+density[c]),rhoNew=.5*(densityNew[c-nx]+densityNew[c]);
    const mw=.5*(mx[k-us]+mx[k]),me=.5*(mx[k-us+1]+mx[k+1]),ms=.5*(my[c-nx]+my[c]),mn=.5*(my[c]+my[c+nx]);
-   const vl=i>0?v[c-1]:hysing?vel:-vel,vr=i<nx-1?v[c+1]:hysing?vel:-vel;
+   const vl=i>0?v[c-1]:hysing||wave?vel:-vel,vr=i<nx-1?v[c+1]:hysing||wave?vel:-vel;
    const conv=(me*(me>=0?vel:vr)-mw*(mw>=0?vl:vel))*ix+(mn*(mn>=0?vel:v[c+nx])-ms*(ms>=0?v[c-nx]:vel))*iy;
    const stress=(txy[k+1]-txy[k])*ix+(tyy[c]-tyy[c-nx])*iy;
    vn[c]=(rhoOld*vel+dt*(stress-conv+(sigma?sigma*faceCurvature(c-nx,c)*(alphaNew[c]-alphaNew[c-nx])*iy:0)))/rhoNew-gravity*dt;
@@ -380,8 +396,8 @@ function create(input={}){
  }
  function metrics(){
   let ss=0,max=0,speed=0,sum=0,x2=0,y2=0;
-  for(let c=0;c<n;c++){const k=cellU[c],d=divergence(u,v,c),a=.5*(u[k]+u[k+1]),b=.5*(v[c]+v[c+nx]);ss+=d*d;max=Math.max(max,Math.abs(d));speed=Math.max(speed,Math.hypot(a,b));sum+=alpha[c];if(track){x2+=alpha[c]*xMoment[c%nx];y2+=alpha[c]*yMoment[(c/nx)|0]}}
-  divRms=Math.sqrt(ss/n);divMax=max;maxSpeed=speed;volumeError=(sum-initialSum)/initialSum;if(track)sampleOscillation(x2,y2);if(hysing)measureBubble();
+  for(let c=0;c<n;c++){const k=cellU[c],d=divergence(u,v,c),a=.5*(u[k]+u[k+1]),b=.5*(v[c]+v[c+nx]);ss+=d*d;max=Math.max(max,Math.abs(d));speed=Math.max(speed,Math.hypot(a,b));sum+=alpha[c];if(trackDrop){x2+=alpha[c]*xMoment[c%nx];y2+=alpha[c]*yMoment[(c/nx)|0]}else if(wave)x2+=alpha[c]*waveCos[c%nx];}
+  divRms=Math.sqrt(ss/n);divMax=max;maxSpeed=speed;volumeError=(sum-initialSum)/initialSum;if(track)sampleOscillation(wave?2*dy*x2/nx:x2,y2);if(hysing)measureBubble();
   let net=0;for(let j=0;j<ny;j++)net+=(u[ui(nx,j)]-u[ui(0,j)])*dy;for(let i=0;i<nx;i++)net+=(v[vi(i,ny)]-v[vi(i,0)])*dx;
   massImbalance=net/(speedScale*(lx+ly));
  }
@@ -415,17 +431,17 @@ function create(input={}){
    for(let i=nx-1;i>=0;i--)if(alpha[i]>=.5){frontX=i===nx-1?lx:((i+.5)+clamp((alpha[i]-.5)/(alpha[i]-alpha[i+1]),0,1))*dx;break}
   }
   const pressureJump=drop&&nL&&nG&&steps?pL/nL-pG/nG:null,laplaceReference=drop? sigma/Math.sqrt(sum*area/Math.PI):null;
-  return {liquidVolume:sum*area,initialLiquidVolume:initialSum*area,gasVolume:gas*area,volumeError:(sum-initialSum)/initialSum,alphaMin:amin,alphaMax:amax,interfaceCells:inter,frontX,gasCentroidX:gas?gx/gas:null,gasCentroidY:gas?gy/gas:null,liquidCentroidX:sum?lxSum/sum:null,liquidCentroidY:sum?lySum/sum:null,densityRatio:rhoL/rhoG,...(geometric?{geometricAcceptance}:{}),...(track?{oscillation:oscillationStats()}:{}),...(hysing?{hysing:bubbleStats()}:{}),roundoffRepair,roundoffRepairRelative:roundoffRepair/(initialSum*area),maxRawVolumeError,maxBoundExcess,kineticEnergy:ke*area,momentumX:momentumX*area,momentumY:momentumY*area,...(drop?{sigma,pressureJump,laplaceReference,laplaceError:deformation===0&&sigma&&pressureJump!==null?(pressureJump-laplaceReference)/laplaceReference:null,spuriousVelocity:deformation===0&&gravity===0?maxSpeed:null,capillaryNumber:sigma?muL*maxSpeed/sigma:null,hfCoverage:sigma?hfCoverage:null,meanCurvature,maxCurvature,shapeRatio:sum&&myy?Math.sqrt(mxx/myy):null,capillaryDt:sigma?.25*Math.sqrt((rhoL+rhoG)*h**3/(2*Math.PI*sigma)):null}:{})};
+  return {liquidVolume:sum*area,initialLiquidVolume:initialSum*area,gasVolume:gas*area,volumeError:(sum-initialSum)/initialSum,alphaMin:amin,alphaMax:amax,interfaceCells:inter,frontX,gasCentroidX:gas?gx/gas:null,gasCentroidY:gas?gy/gas:null,liquidCentroidX:sum?lxSum/sum:null,liquidCentroidY:sum?lySum/sum:null,densityRatio:rhoL/rhoG,...(geometric?{geometricAcceptance}:{}),...(trackDrop?{oscillation:oscillationStats()}:{}),...(wave?{wave:waveStats()}:{}),...(hysing?{hysing:bubbleStats()}:{}),roundoffRepair,roundoffRepairRelative:roundoffRepair/(initialSum*area),maxRawVolumeError,maxBoundExcess,kineticEnergy:ke*area,momentumX:momentumX*area,momentumY:momentumY*area,...(drop?{sigma,pressureJump,laplaceReference,laplaceError:deformation===0&&sigma&&pressureJump!==null?(pressureJump-laplaceReference)/laplaceReference:null,spuriousVelocity:deformation===0&&gravity===0?maxSpeed:null,capillaryNumber:sigma?muL*maxSpeed/sigma:null,hfCoverage:sigma?hfCoverage:null,meanCurvature,maxCurvature,shapeRatio:sum&&myy?Math.sqrt(mxx/myy):null,capillaryDt:sigma?.25*Math.sqrt((rhoL+rhoG)*h**3/(2*Math.PI*sigma)):null}:{})};
  }
  function snapshot(){
   if(hysing)measureBubble(true);
   const cu=new Float32Array(n),cv=new Float32Array(n),cp=new Float32Array(n),omega=new Float32Array(n),liquid=new Float32Array(alpha);
   for(let c=0;c<n;c++){const k=cellU[c];cu[c]=.5*(u[k]+u[k+1]);cv[c]=.5*(v[c]+v[c+nx]);cp[c]=p[c]}
-  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const c=ci(i,j),a=cu[c],b=cv[c],vl=i>0?cv[c-1]:hysing?b:-b,vr=i<nx-1?cv[c+1]:hysing?b:-b,ub=j>0?cu[c-nx]:-a,ut=j<ny-1?cu[c+nx]:-a;omega[c]=.5*((vr-vl)*ix-(ut-ub)*iy)}
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const c=ci(i,j),a=cu[c],b=cv[c],vl=i>0?cv[c-1]:hysing||wave?b:-b,vr=i<nx-1?cv[c+1]:hysing||wave?b:-b,ub=j>0?cu[c-nx]:wave?a:-a,ut=j<ny-1?cu[c+nx]:wave?a:-a;omega[c]=.5*((vr-vl)*ix-(ut-ub)*iy)}
   return {nx,ny,lx,ly,u:cu,v:cv,p:cp,omega,mask:mask.slice(),liquid,interfaceStats:interfaceStats(),time,step:steps,dt:lastDt,cfl,diffusionNumber,divRms,divMax,massImbalance,pressureResidual:pResidual,pressureIterations:pIterations,maxSpeed,stable,reason,inletFlux:0,outletFlux:0};
  }
  if(sigma)curvature(alpha);metrics();
- return Object.freeze({config:cfg,step(count=1,endTime=Infinity){const countSteps=finite(count,'step count',0,1000000);if(!Number.isInteger(countSteps))throw Error('step count must be integral');if(endTime!==Infinity)finite(endTime,'end time',0,1e9);if(drop)endTime=Math.min(endTime,horizonS);if(hysing)endTime=Math.min(endTime,3);for(let i=0;i<countSteps&&stable&&endTime-time>1e-12*Math.max(1,Math.abs(time));i++)stepOne(endTime-time);return snapshot()},snapshot,faceSnapshot(){return {u:u.slice(),v:v.slice(),density:density.slice(),alpha:alpha.slice(),nx,ny,dx,dy,...(hysing?{sidewallShearLeft:Float64Array.from({length:ny+1},(_,j)=>txy[j*us]),sidewallShearRight:Float64Array.from({length:ny+1},(_,j)=>txy[j*us+nx])}:{})}}});
+ return Object.freeze({config:cfg,step(count=1,endTime=Infinity){const countSteps=finite(count,'step count',0,1000000);if(!Number.isInteger(countSteps))throw Error('step count must be integral');if(endTime!==Infinity)finite(endTime,'end time',0,1e9);if(drop||wave)endTime=Math.min(endTime,horizonS);if(hysing)endTime=Math.min(endTime,3);for(let i=0;i<countSteps&&stable&&endTime-time>1e-12*Math.max(1,Math.abs(time));i++)stepOne(endTime-time);return snapshot()},snapshot,faceSnapshot(){return {u:u.slice(),v:v.slice(),density:density.slice(),alpha:alpha.slice(),nx,ny,dx,dy,...(hysing||wave?{sidewallShearLeft:Float64Array.from({length:ny+1},(_,j)=>txy[j*us]),sidewallShearRight:Float64Array.from({length:ny+1},(_,j)=>txy[j*us+nx])}:{}),...(wave?{wallShearBottom:txy.slice(0,us),wallShearTop:txy.slice(ny*us,(ny+1)*us)}:{})}}});
 }
-return Object.freeze({version:'2.2.0',create,oscillationBenchmark,oscillationHorizon});
+return Object.freeze({version:'2.3.0',create,oscillationBenchmark,oscillationHorizon});
 });
