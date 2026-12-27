@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>Impact QA</title><h1>Droplet impact: browser QA</h1><p id="status">Starting</p><pre id="results"></pre><iframe id="f" style="height:720px" title="CFD Studio"></iframe><script>
+const f=document.querySelector('#f'),res={layouts:0,runs:0,complete:[],errors:[],missing:[],math:0};
+const D=()=>f.contentDocument,W=()=>f.contentWindow,$=s=>D().getElementById(s),wait=ms=>new Promise(r=>setTimeout(r,ms));
+const until=async(fn,timeout=180000)=>{let end=performance.now()+timeout;while(!fn()){if(performance.now()>end)throw Error('timeout');await wait(35)}};
+const check=(v,msg)=>{if(!v)throw Error(msg)},change=(id,val)=>{$(id).value=String(val);$(id).dispatchEvent(new (W().Event)('change',{bubbles:true}))};
+const n=id=>Number($(id).textContent.trim().replace(',','.').replace('%',''));
+async function run(stage,full=false){
+D().querySelector('[data-studio-case="impact"]').click();change('studioImpactStage',stage);change('studioImpactSpeed','0.5');change('studioMesh','48x24');await wait(25);
+check($('studioMesh').selectedOptions[0].textContent.includes('72 × 48'),'mesh display');check($('studioRhoL').disabled&&$('studioVOFTransport').disabled,'physics lock');check($('studioImpactStage').value===stage&&$('studioImpactSpeed').value==='0.5','selection');
+$('studioPrepare').click();await until(()=>!$('studioRun').disabled);let planned=stage==='approach'?.03:.05;$('studioStopTime').value=String(full?planned:.0008);$('studioRun').click();await until(()=>['paused','unstable','error','invalid'].includes($('studioStatus').dataset.state));check($('studioStatus').dataset.state==='paused','solver '+$('studioStatus').dataset.state);
+check($('studioImpactComputed').getAttribute('d')?.length>6,'missing trend');check(!$('studioImpactExport').disabled,'export');check($('studioDomain').textContent.includes('72 × 48'),'domain mesh');check($('studioImpactGap').parentElement.hidden===(stage!=='approach'),'stage metric');check($('studioImpactDepth').parentElement.hidden===(stage==='approach'),'stage metric');
+if(full){if(stage==='approach'){const gap=n('studioImpactGap'),lim=n('studioImpactResolution');check(gap>0&&gap<=lim,'film guard');check($('studioRun').disabled,'guard does not stop');res.complete.push({stage, gap,lim,time:n('studioTime')});}else{const peak=n('studioImpactMaximum');check(peak>4&&peak<5&&Math.abs(n('studioTime')-.05)<1e-7,'cavity depth/time');res.complete.push({stage,peak,time:n('studioTime')});}}
+$('studioImpactPanel').scrollIntoView();await wait(30);check(!$('studioImpactPanel').hidden,'panel invisible');for(const e of D().querySelectorAll('#studioImpactPanel,#studioImpactPanel .studio-osc-grid,#studioImpactPanel .studio-osc-chart,#studioImpactPanel .studio-osc-metrics>div'))if(e.getClientRects().length)check(e.scrollWidth<=e.clientWidth+2,'internal overflow '+e.className);res.runs++;
+}
+async function one(l,w){const label=l+'/'+w;document.querySelector('#status').textContent=label;f.style.width=w+'px';await new Promise(r=>{f.onload=r;f.src='/'+l+'/cfd-studio.html?qa='+Date.now()});await until(()=>W().LaSCII18n?.lang===l&&$('studioPrepare')&&!$('studioPrepare').disabled);await wait(100);$('studioModeInterface').click();
+for(const stage of ['approach','post-contact'])await run(stage,l==='pt'&&w===375);
+const de=D().documentElement;check(de.scrollWidth<=de.clientWidth+1,'page overflow');const eqs=[...D().querySelectorAll('.studio-method .studio-equation')];check(eqs.length===21,'equation count '+eqs.length);for(const e of eqs){check(W().getComputedStyle(e.querySelector('math')).display==='block math','math native');check(e.scrollHeight<=e.clientHeight+2,'vertical math overflow');res.math++}
+const ids=[...D().querySelectorAll('[id]')].map(e=>e.id);check(new Set(ids).size===ids.length,'duplicate HTML IDs');
+D().querySelector('[data-studio-case="bubble"]').click();check($('studioImpactPanel').hidden&&!$('studioRhoL').disabled&&!$('studioVOFTransport').disabled,'locks not restored');
+if(W().LaSCII18n.missing.length)res.missing.push({label,keys:W().LaSCII18n.missing});res.layouts++;document.querySelector('#results').textContent=JSON.stringify(res,null,2);}
+(async()=>{for(const l of ['pt','en','fr','es','de','zh','ja'])for(const w of [320,375,768,1440]){try{await one(l,w)}catch(e){res.errors.push(l+'/'+w+': '+e);document.querySelector('#results').textContent=JSON.stringify(res,null,2)}}document.querySelector('#status').textContent='DONE';f.remove();document.querySelector('#results').textContent=JSON.stringify(res,null,2)})()
+</script>
