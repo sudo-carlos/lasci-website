@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Wind tunnel QA</title><h1>Wind tunnel browser QA</h1><p id="status">Starting</p><pre id="results"></pre><iframe id="f" style="height:800px" title="CFD Studio"></iframe><script>
+const f=document.querySelector('#f'),res={layouts:0,runs:0,errors:[],missing:[],study:null,math:0};
+const D=()=>f.contentDocument,W=()=>f.contentWindow,$=s=>D().getElementById(s),wait=ms=>new Promise(r=>setTimeout(r,ms));
+const until=async(fn,timeout=180000)=>{let end=performance.now()+timeout;while(!fn()){if(performance.now()>end)throw Error('timeout');await wait(35)}};
+const check=(v,msg)=>{if(!v)throw Error(msg)},change=(id,val)=>{$(id).value=String(val);$(id).dispatchEvent(new (W().Event)('change',{bubbles:true}))};
+async function run(shape,re){
+change('studioWindShape',shape);change('studioWindRe',re);change('studioMesh','48x24');
+check($('studioMesh').selectedOptions[0].textContent.includes('110 × 41'),'wind mesh display');check($('studioClassicFluid').hidden&&$('studioClassicAdvanced').hidden,'physics lock');
+$('studioPrepare').click();await until(()=>!$('studioRun').disabled);$('studioStopTime').value='.10';$('studioRun').click();await until(()=>['paused','unstable','error','invalid'].includes($('studioStatus').dataset.state));check($('studioStatus').dataset.state==='paused','solver '+$('studioStatus').dataset.state);
+check($('studioWindCDPath').getAttribute('d')?.length>6,'missing force trend');check(!$('studioWindExport').disabled,'force export');check(!$('studioWindStudy').disabled,'study enable');check($('studioDomain').textContent.includes('110 × 41'),'domain mesh');check(!$('studioWindZoom').hidden,'wake detail');
+$('studioWindPanel').scrollIntoView();await wait(30);for(const e of D().querySelectorAll('#studioWindPanel,#studioWindPanel .studio-osc-grid,#studioWindPanel .studio-osc-chart,#studioWindPanel .studio-osc-metrics>div,#studioWindZoom,#studioWindSettings'))if(e.getClientRects().length)check(e.scrollWidth<=e.clientWidth+2,'internal overflow '+e.id+' '+e.className);
+res.runs++;}
+async function one(l,w){const label=l+'/'+w;document.querySelector('#status').textContent=label;f.style.width=w+'px';await new Promise(r=>{f.onload=r;f.src='/'+l+'/cfd-studio.html?qa='+Date.now()});await until(()=>W().LaSCII18n?.lang===l&&$('studioPrepare')&&!$('studioPrepare').disabled);await wait(100);
+D().querySelector('[data-studio-case="wind"]').click();await run('circle',20);
+if(l==='pt'&&w===1440){await run('rectangle',100);await run('triangle',100);change('studioWindShape','circle');change('studioWindRe',20);$('studioWindStudy').click();await until(()=>!$('studioWindCancel').disabled);await until(()=>$('studioWindStudyRows').rows[0].cells[1].textContent!=='—',90000);$('studioWindCancel').click();await until(()=>$('studioWindCancel').disabled);check(!$('studioWindStudyExport').disabled,'partial study export');res.study={coarse:$('studioWindStudyRows').rows[0].cells[1].textContent,cancelled:true};}
+const de=D().documentElement;check(de.scrollWidth<=de.clientWidth+1,'page overflow '+de.scrollWidth+' '+de.clientWidth);const eqs=[...D().querySelectorAll('.studio-method .studio-equation')];check(eqs.length===24,'equation count '+eqs.length);for(const e of eqs.filter(e=>e.getClientRects().length)){check(W().getComputedStyle(e.querySelector('math')).display==='block math','math native');check(e.scrollHeight<=e.clientHeight+2,'vertical math overflow');res.math++}
+const ids=[...D().querySelectorAll('[id]')].map(e=>e.id);check(new Set(ids).size===ids.length,'duplicate HTML IDs');
+D().querySelector('[data-studio-case="channel"]').click();check($('studioWindPanel').hidden&&!$('studioClassicFluid').hidden,'controls not restored');
+if(W().LaSCII18n.missing.length)res.missing.push({label,keys:W().LaSCII18n.missing});res.layouts++;document.querySelector('#results').textContent=JSON.stringify(res,null,2);}
+(async()=>{for(const l of ['pt','en','fr','es','de','zh','ja'])for(const w of [320,375,768,1440]){try{await one(l,w)}catch(e){res.errors.push(l+'/'+w+': '+e);document.querySelector('#results').textContent=JSON.stringify(res,null,2)}}document.querySelector('#status').textContent='DONE';f.remove();document.querySelector('#results').textContent=JSON.stringify(res,null,2)})()
+</script>

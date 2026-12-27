@@ -9,7 +9,7 @@
   else root.CFDStudioSolver=api;
 })(typeof globalThis==='undefined'?this:globalThis,function(){
 'use strict';
-const CASES=['channel','cavity','obstacle','step','free'], SHAPES=['circle','rectangle','triangle'];
+const CASES=['channel','cavity','obstacle','step','free','wind'], SHAPES=['circle','rectangle','triangle'];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function finite(value,name,min,max){if(!Number.isFinite(value)||value<min||value>max)throw Error(name+' out of range');return value}
 function geometry(config){
@@ -53,12 +53,18 @@ function particleRelax(p,uf,vf,dt,tau,gravity,correction=1){
   return {x:p.x+tx*dt+(p.u-tx)*gain/rate,y:p.y+ty*dt+(p.v-ty)*gain/rate,u:tx+(p.u-tx)*retain,v:ty+(p.v-ty)*retain};
 }
 function create(input={}){
-  const nx=finite(input.nx??(input.caseId==='cavity'?40:64),'nx',8,160),ny=finite(input.ny??(input.caseId==='cavity'?40:32),'ny',8,128);
+  const wind=input.caseId==='wind';
+  const nx=finite(input.nx??(input.caseId==='cavity'?40:64),'nx',8,wind?440:160),ny=finite(input.ny??(input.caseId==='cavity'?40:32),'ny',8,128);
   if(!Number.isInteger(nx)||!Number.isInteger(ny))throw Error('Grid dimensions must be integers');
   const caseId=input.caseId??'channel',inlet=input.inlet??(caseId==='channel'?'parabolic':'uniform');
   const lx=finite(input.lx??(caseId==='cavity'?1:2),'lx',1e-6,1000),ly=finite(input.ly??1,'ly',1e-6,1000),rho=finite(input.rho??1,'rho',1e-6,1e6),nu=finite(input.nu??.001,'nu',1e-12,1e4),U=finite(input.U??.1,'U',1e-7,1e5);
   if(!CASES.includes(caseId)||!['uniform','parabolic'].includes(inlet))throw Error('Unsupported flow case or inlet profile');
   const cavity=caseId==='cavity',cfg={nx,ny,lx,ly,rho,nu,U,caseId,inlet,obstacles:input.obstacles};
+  if(wind){
+    if(lx!==2.2||ly!==.41||rho!==1||nu!==.001||![.2,1].includes(U)||inlet!=='parabolic'||![[110,41],[220,41],[330,82]].some(([a,b])=>a===nx&&b===ny)||input.thermal||input.particle)throw Error('Invalid wind tunnel configuration');
+    const shape=input.wind?.shape??'circle';if(!SHAPES.includes(shape))throw Error('Invalid wind tunnel shape');
+    cfg.wind=Object.freeze({shape});cfg.obstacles=[{shape,x:.2/lx,y:.2/ly,w:.1/lx,h:.1/ly}];
+  }
   const raw=input.thermal,mode=raw?.mode??'off';if(!['off','forced','natural'].includes(mode))throw Error('Unsupported thermal model');
   const thermal=mode==='off'?null:{mode,alpha:finite(raw.alpha,'thermal diffusivity',1e-10,10),cold:finite(raw.cold,'cold wall temperature',200,500),hot:finite(raw.hot,'hot wall temperature',200,600),beta:mode==='natural'?finite(raw.beta,'thermal expansion',0,.02):0};
   if(thermal){if(!(thermal.hot>thermal.cold)||thermal.hot-thermal.cold>100)throw Error('Temperature difference out of range');if(mode==='natural'&&(!cavity||thermal.beta*(thermal.hot-thermal.cold)>.1||9.81*thermal.beta*(thermal.hot-thermal.cold)*ly**3/(nu*thermal.alpha)>1e4+1e-7))throw Error('Natural convection requires a closed cavity and Ra ≤ 10000, βΔT ≤ 0.1');cfg.thermal=Object.freeze(thermal)}
@@ -149,25 +155,27 @@ function create(input={}){
     if(i+dir>=nx)return cavity?-center:center; // open outlet zero normal gradient
     const k=vi(i+dir,j);return vt[k]?v[k]:-center;
   }
+  const prevU=wind?new Float64Array(u.length):null,prevV=wind?new Float64Array(v.length):null;let prevDt=0;
   function advectDiffuse(dt){
+    const flux=wind?(f,a,b)=>f*(.5*(a+b)-.025*Math.sign(f)*(b-a)):(f,a,b)=>f*(f>=0?a:b);
     // Donor-cell fluxes across staggered momentum control-volume faces.
     for(let j=0;j<ny;j++)for(let i=1;i<nx;i++){
       const k=ui(i,j);if(ut[k]!==1){un[k]=0;continue}
       const a=u[k],w=u[k-1],e=u[k+1],s=uVert(i,j,-1,a),t=uVert(i,j,1,a);
       const fw=.5*(w+a),fe=.5*(a+e),fs=.5*(v[vi(i-1,j)]+v[vi(i,j)]),ft=.5*(v[vi(i-1,j+1)]+v[vi(i,j+1)]);
-      const conv=(fe*(fe>=0?a:e)-fw*(fw>=0?w:a))*ix+(ft*(ft>=0?a:t)-fs*(fs>=0?s:a))*iy;
+      const conv=(flux(fe,a,e)-flux(fw,w,a))*ix+(flux(ft,a,t)-flux(fs,s,a))*iy;
       const diff=nu*((e-2*a+w)*ix2+(t-2*a+s)*iy2);
-      un[k]=a+dt*(diff-conv);
+      const rate=diff-conv;if(wind){un[k]=a+dt*(prevDt&&dt/prevDt<=1.5?rate+.5*dt/prevDt*(rate-prevU[k]):rate);prevU[k]=rate}else un[k]=a+dt*rate;
     }
     for(let j=1;j<ny;j++)for(let i=0;i<nx;i++){
       const k=vi(i,j);if(vt[k]!==1){vn[k]=0;continue}
       const a=v[k],w=vHoriz(i,j,-1,a),e=vHoriz(i,j,1,a),s=v[k-nx],t=v[k+nx];
       const fw=.5*(u[ui(i,j-1)]+u[ui(i,j)]),fe=.5*(u[ui(i+1,j-1)]+u[ui(i+1,j)]),fs=.5*(s+a),ft=.5*(a+t);
-      const conv=(fe*(fe>=0?a:e)-fw*(fw>=0?w:a))*ix+(ft*(ft>=0?a:t)-fs*(fs>=0?s:a))*iy;
+      const conv=(flux(fe,a,e)-flux(fw,w,a))*ix+(flux(ft,a,t)-flux(fs,s,a))*iy;
       const diff=nu*((e-2*a+w)*ix2+(t-2*a+s)*iy2);
-      vn[k]=a+dt*(diff-conv+(buoyancy?buoyancy*(.5*(theta[(j-1)*nx+i]+theta[j*nx+i])-.5):0));
+      const rate=diff-conv+(buoyancy?buoyancy*(.5*(theta[(j-1)*nx+i]+theta[j*nx+i])-.5):0);if(wind){vn[k]=a+dt*(prevDt&&dt/prevDt<=1.5?rate+.5*dt/prevDt*(rate-prevV[k]):rate);prevV[k]=rate}else vn[k]=a+dt*rate;
     }
-    applyBC(un,vn,true);
+    if(wind)prevDt=dt;applyBC(un,vn,true);
   }
   // Finite-volume energy transport on the same cell grid. The normalized
   // scalar θ=(T-Tcold)/ΔT is transported by conservative donor-cell fluxes.
@@ -308,13 +316,51 @@ function create(input={}){
     if(!cavity)for(let j=0;j<ny;j++){inletFlux+=u[ui(0,j)]*dy;outletFlux+=u[ui(nx,j)]*dy}
     massImbalance=cavity?0:(outletFlux-inletFlux)/Math.max(Math.abs(inletFlux),1e-30);
   }
+  const solidFaces=[];
+  if(wind)for(let f=0;f<fluid;f++){const c=fluidIds[f],i=c%nx,j=(c/nx)|0;
+    if(i>0&&mask[c-1])solidFaces.push([c,1,0]);
+    if(i<nx-1&&mask[c+1])solidFaces.push([c,-1,0]);
+    if(j>0&&mask[c-nx])solidFaces.push([c,0,1]);
+    if(j<ny-1&&mask[c+nx])solidFaces.push([c,0,-1]);
+  }
+  const windHistory=[];let nextForce=.02;
+  const iw=Math.round(.08/dx),ie=Math.round(.40/dx),js=Math.round(.05/dy),jn=Math.round(.35/dy);
+  const uc=(i,j)=>.5*(u[ui(i,j)]+u[ui(i+1,j)]),vc=(i,j)=>.5*(v[vi(i,j)]+v[vi(i,j+1)]);
+  function momentum(){let a=0,b=0;for(let j=js;j<jn;j++)for(let i=iw;i<ie;i++)if(!mask[j*nx+i]){a+=uc(i,j);b+=vc(i,j)}return [rho*a*dx*dy,rho*b*dx*dy]}
+  let prevMomentum=null,forceX=0,forceY=0;
+  function budget(dt){
+    const [mx,my]=momentum();let fx=0,fy=0;
+    for(const [i,sign] of [[iw,-1],[ie,1]])for(let j=js;j<jn;j++){
+      const uu=u[ui(i,j)],vv=.5*(vc(i-1,j)+vc(i,j)),pp=.5*(p[j*nx+i-1]+p[j*nx+i]);
+      fx+=sign*dy*(rho*nu*.5*(u[ui(i+1,j)]-u[ui(i-1,j)])*ix-pp-rho*uu*uu);
+      fy+=sign*dy*(rho*nu*(vc(i,j)-vc(i-1,j))*ix-rho*uu*vv);
+    }
+    for(const [j,sign] of [[js,-1],[jn,1]])for(let i=iw;i<ie;i++){
+      const vv=v[vi(i,j)],uu=.5*(uc(i,j-1)+uc(i,j)),pp=.5*(p[(j-1)*nx+i]+p[j*nx+i]);
+      fx+=sign*dx*(rho*nu*(uc(i,j)-uc(i,j-1))*iy-rho*uu*vv);
+      fy+=sign*dx*(rho*nu*.5*(v[vi(i,j+1)]-v[vi(i,j-1)])*iy-pp-rho*vv*vv);
+    }
+    if(prevMomentum){forceX=fx-(mx-prevMomentum[0])/dt;forceY=fy-(my-prevMomentum[1])/dt}
+    prevMomentum=[mx,my];
+  }
+  function windForces(){
+    let px=0,py=0,sx=0,sy=0;
+    for(const [c,nxw,nyw] of solidFaces){const k=cellU[c],a=.5*(u[k]+u[k+1]),b=.5*(v[c]+v[c+nx]);
+      if(nxw){px-=p[c]*nxw*dy;sy+=rho*nu*2*b*ix*dy}
+      else{py-=p[c]*nyw*dx;sx+=rho*nu*2*a*iy*dx}
+    }
+    const scale=2/(rho*U*U*.1);
+    return {cd:forceX*scale,cl:forceY*scale,cdWall:(px+sx)*scale,clWall:(py+sy)*scale,cdPressure:px*scale,cdViscous:sx*scale};
+  }
   function stepOne(maxDt=Infinity){
     if(!stable)return;
     let umax=U,vmax=0;for(let k=0;k<u.length;k++)umax=Math.max(umax,Math.abs(u[k]));for(let k=0;k<v.length;k++)vmax=Math.max(vmax,Math.abs(v[k]));
-    const conv=umax*ix+vmax*iy,diff=nu*(ix2+iy2),thermalLimit=thermal? .65/Math.max(conv+3*thermal.alpha*(ix2+iy2),1e-30):Infinity,dt=Math.min(.65/Math.max(conv,1e-30),.4/diff,.8/(conv+2*diff),thermalLimit,maxDt);
+    const conv=umax*ix+vmax*iy,diff=nu*(ix2+iy2),thermalLimit=thermal? .65/Math.max(conv+3*thermal.alpha*(ix2+iy2),1e-30):Infinity,dt=Math.min(.65/Math.max(conv,1e-30),.4/diff,.8/(conv+2*diff),thermalLimit,wind?Math.min(.43/Math.max(conv,1e-30),.23/diff):Infinity,maxDt);
     if(!Number.isFinite(dt)||dt<=0){stable=false;reason='invalid timestep';return}
     advectDiffuse(dt);const ok=pressure(dt);project();
     [u,un]=[un,u];[v,vn]=[vn,v];advanceHeat(dt);advanceParticles(dt);time+=dt;steps++;lastDt=dt;cfl=dt*conv;metrics();
+    if(wind)budget(dt);
+    if(wind&&time>=nextForce-1e-10){const f=windForces();windHistory.push({t:time,...f});nextForce=time+.02;if(windHistory.length>2000)windHistory.shift()}
     if(!ok){stable=false;reason='pressure Poisson solver did not converge'}
     else if(!Number.isFinite(maxSpeed)||!Number.isFinite(divMax)||maxSpeed>100*U){stable=false;reason='nonfinite or unstable solution'}
   }
@@ -329,9 +375,12 @@ function create(input={}){
       omega[c]=.5*((ve-vs)*ix-(utop-ub)*iy);
     }
     const temperature=thermal?Float32Array.from(theta,(t,i)=>mask[i]?0:thermal.cold+(thermal.hot-thermal.cold)*t):null;
-    return {nx,ny,lx,ly,u:cu,v:cv,p:cp,omega,mask:mask.slice(),...(thermal?{temperature,thermal:thermalStats()}:{}),...(particle?particleStats():{}),time,step:steps,dt:lastDt,cfl,diffusionNumber:lastDt*nu*(ix2+iy2),divRms,divMax,massImbalance,pressureResidual:pResidual,pressureIterations:pIterations,maxSpeed,stable,reason,inletFlux,outletFlux};
+    return {nx,ny,lx,ly,u:cu,v:cv,p:cp,omega,mask:mask.slice(),...(thermal?{temperature,thermal:thermalStats()}:{}),...(particle?particleStats():{}),...(wind?{wind:{...windForces(),history:windHistory.slice(),shape:cfg.wind.shape,re:U*.1/nu}}:{}),time,step:steps,dt:lastDt,cfl,diffusionNumber:lastDt*nu*(ix2+iy2),divRms,divMax,massImbalance,pressureResidual:pResidual,pressureIterations:pIterations,maxSpeed,stable,reason,inletFlux,outletFlux};
   }
-  applyBC(u,v,false);metrics();initParticles();
+  if(wind){
+    for(let j=0;j<ny;j++)for(let i=0;i<=nx;i++)if(ut[ui(i,j)])u[ui(i,j)]=profile[j];
+  }
+  applyBC(u,v,false);metrics();initParticles();if(wind)prevMomentum=momentum();
   return Object.freeze({config:Object.freeze({...cfg}),faceSnapshot(){return {u:u.slice(),v:v.slice(),uType:ut.slice(),vType:vt.slice(),nx,ny,dx,dy}},step(count=1,endTime=Infinity){const c=finite(count,'step count',0,1000000);if(!Number.isInteger(c))throw Error('step count must be an integer');if(endTime!==Infinity)finite(endTime,'end time',0,1e9);for(let i=0;i<c&&stable&&endTime-time>1e-12*Math.max(1,Math.abs(time));i++)stepOne(endTime-time);return snapshot()},snapshot});
 }
 return Object.freeze({version:'1.3.0',create,particleRelax});

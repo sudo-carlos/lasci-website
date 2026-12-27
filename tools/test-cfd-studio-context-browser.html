@@ -1,0 +1,52 @@
+<!doctype html><meta charset="utf-8"><title>CFD Studio contextual layout QA</title><h1>CFD Studio contextual layout QA</h1><p id="status">Starting</p><pre id="results"></pre><iframe id="f" style="height:800px" title="CFD Studio"></iframe><script>
+const f=document.querySelector('#f'),res={layouts:0,selections:0,variants:0,runs:0,math:0,errors:[],maxCards:0,grids:[]};
+const D=()=>f.contentDocument,W=()=>f.contentWindow,$=s=>D().getElementById(s),wait=ms=>new Promise(r=>setTimeout(r,ms)),check=(v,msg)=>{if(!v)throw Error(msg)};
+const until=async(fn,timeout=30000)=>{let end=performance.now()+timeout;while(!fn()){if(performance.now()>end)throw Error('timeout');await wait(25)}};
+const change=(id,val)=>{$(id).value=String(val);$(id).dispatchEvent(new (W().Event)('change',{bubbles:true}))};
+const visible=el=>!!el&&el.getClientRects().length>0&&!el.closest('[hidden]');
+const classic=['channel','cavity','obstacle','step','free','wind'],vof=['dam-break','bubble','stratified','droplet','hysing1','waves','interaction','rayleigh-taylor','kelvin-helmholtz','impact'];
+const primary={channel:'studioPoiseuilleVerification',cavity:'studioCavityVerification',obstacle:'studioExploratoryVerification',step:'studioExploratoryVerification',free:'studioExploratoryVerification',wind:'studioWindVerification','dam-break':'studioDamBreakVerification',bubble:'studioBubbleVerification',stratified:'studioHydrostaticVerification',droplet:'studioLaplaceVerification',hysing1:'studioHysingVerification',waves:'studioWaveVerification',interaction:'studioInteractionVerification','rayleigh-taylor':'studioRTVerification','kelvin-helmholtz':'studioKHVerification',impact:'studioImpactApproachVerification'};
+let label='';
+function choose(id){const family=vof.includes(id);const switcher=$(family?'studioModeInterface':'studioModeClassic');if(switcher.getAttribute('aria-pressed')!=='true')switcher.click();D().querySelector('[data-studio-case="'+id+'"]').click();}
+function checkContext(id,extras=[]){
+ const a=new Set(['common',id,vof.includes(id)?'vof':'classic']);
+ if(vof.includes(id)){
+  a.add($('studioVOFTransport').value==='plic'?'plic':'algebraic');
+  const hasSigma=['droplet','hysing1','waves','interaction','impact','rayleigh-taylor'].includes(id)&&Number($('studioSigma').value)>0;
+  a.add(hasSigma?'capillary':'vof-no-capillary');
+  if(id==='droplet'){a.add(hasSigma?'droplet-capillary':'droplet-no-sigma');if(hasSigma&&Number($('studioDeformation').value)>0)a.add('droplet-osc');}
+ }
+ if(id==='wind')a.add($('studioWindShape').value==='circle'?'wind-circle':'wind-exploratory');
+ if(id==='impact')a.add($('studioImpactStage').value==='approach'?'impact-approach':'impact-post');
+ if(!vof.includes(id)&&id!=='wind'&&$('studioThermalMode').value!=='off'){a.add('thermal');a.add($('studioThermalMode').value);}
+ if(!vof.includes(id)&&id!=='wind'&&$('studioParticles').checked)a.add('particles');
+ if(id==='cavity'&&$('studioThermalMode').value!=='natural')a.add('cavity-driven');
+ for(const e of D().querySelectorAll('.studio-method [data-context]')){const expected=e.dataset.context.split(/\s+/).some(x=>a.has(x));check(e.hidden!==expected,'scope '+id+' '+e.dataset.context+' '+(e.id||e.tagName));}
+ const chosen=D().querySelector('[data-studio-case="'+id+'"] strong');check($('studioMethodCase').textContent===chosen.textContent,'stale selected case '+id);
+ for(const e of D().querySelectorAll('.studio-method .studio-equation'))if(visible(e)){check(W().getComputedStyle(e.querySelector('math')).display==='block math','math native '+id);check(e.scrollHeight<=e.clientHeight+2,'math vertical overflow '+id);res.math++;}
+ for(const e of D().querySelectorAll('.studio-method .studio-card,.studio-method .studio-validation-table,#studioGeneralGrid,.studio-case-card'))if(visible(e))check(e.scrollWidth<=e.clientWidth+2,'internal overflow '+id+' '+(e.id||e.className)+' '+e.scrollWidth+'/'+e.clientWidth);
+ const page=D().documentElement;check(page.scrollWidth<=page.clientWidth+1,'page overflow '+id+' '+page.scrollWidth+'/'+page.clientWidth+' '+JSON.stringify([...D().querySelectorAll('body *')].map(e=>({id:e.id,cls:typeof e.className==='string'?e.className:e.tagName,right:e.getBoundingClientRect().right,width:e.getBoundingClientRect().width})).filter(e=>e.width&&e.right>page.clientWidth+1).slice(0,6)));
+}
+function expectPrimary(id,expected=primary[id]){check(visible($(expected)),'missing primary '+id+'/'+expected);for(const k of new Set(Object.values(primary)))if(k!==expected)check(!visible($(k)),'irrelevant primary '+id+'/'+k);}
+function variant(id,fn,expected){fn();checkContext(id);expectPrimary(id,expected);res.variants++}
+async function runShort(id){
+ choose(id);change('studioMesh','48x24');$('studioPrepare').click();await until(()=>!$('studioRun').disabled);$('studioStopTime').value=id==='channel'?'.10':'.04';$('studioRun').click();await until(()=>['paused','unstable','invalid','error'].includes($('studioStatus').dataset.state));check($('studioStatus').dataset.state==='paused','solver phase '+id+' '+$('studioStatus').dataset.state);
+ check(Number($('studioTime').textContent.replace(',','.'))>0,'physical time '+id);checkContext(id);expectPrimary(id);res.runs++;
+}
+async function one(l,w){
+ label=l+'/'+w;document.querySelector('#status').textContent=label;f.style.width=w+'px';await new Promise(r=>{f.onload=r;f.src='/'+l+'/cfd-studio.html?qa='+Date.now()});await until(()=>W().LaSCII18n?.lang===l&&$('studioPrepare')&&!$('studioPrepare').disabled);await until(()=>!W().LaSCII18n.missing.length,10000);await wait(150);await until(()=>D().documentElement.scrollWidth<=D().documentElement.clientWidth+1,5000);
+ const cols={};for(const [family,ids] of [['classic',classic],['vof',vof]])for(const id of ids){choose(id);await wait(10);const grid=$(family==='classic'?'studioSingleCases':'studioInterfaceCases');const n=W().getComputedStyle(grid).gridTemplateColumns.split(' ').length;check(n<=6&&n>=2,'grid columns');cols[family]=n;res.maxCards=Math.max(n,res.maxCards);checkContext(id);expectPrimary(id);res.selections++;}
+ check(cols.classic===cols.vof,'unequal case grid '+JSON.stringify(cols));
+ res.grids.push({label,columns:cols.classic});
+ choose('channel');variant('channel',()=>change('studioThermalMode','forced'));variant('channel',()=>{$('studioParticles').checked=true;$('studioParticles').dispatchEvent(new (W().Event)('change',{bubbles:true}))});$('studioParticles').checked=false;$('studioParticles').dispatchEvent(new (W().Event)('change',{bubbles:true}));change('studioThermalMode','off');
+ choose('cavity');variant('cavity',()=>change('studioThermalMode','natural'),'studioNaturalVerification');change('studioThermalMode','off');
+ choose('wind');variant('wind',()=>change('studioWindShape','rectangle'),'studioWindExploratoryVerification');change('studioWindShape','circle');
+ choose('droplet');variant('droplet',()=>change('studioSigma','0'),'studioZeroSigmaVerification');change('studioSigma','.072');variant('droplet',()=>change('studioDeformation','5'));check(visible($('studioOscVerification')),'osc verification hidden');change('studioDeformation','0');
+ choose('impact');variant('impact',()=>change('studioImpactStage','post-contact'),'studioImpactPostVerification');change('studioImpactStage','approach');
+ choose('waves');variant('waves',()=>change('studioWavePreset','gravity'));variant('waves',()=>change('studioWavePreset','capillary'));
+ if(w===375){await runShort('channel');await runShort('dam-break');}
+ const ids=[...D().querySelectorAll('[id]')].map(e=>e.id);check(new Set(ids).size===ids.length,'duplicate IDs');check(W().LaSCII18n.missing.length===0,'missing '+W().LaSCII18n.missing.join('|'));
+ res.layouts++;document.querySelector('#results').textContent=JSON.stringify(res,null,2);
+}
+(async()=>{for(const l of ['pt','en','fr','es','de','zh','ja'])for(const w of [320,375,768,1024,1280,1440,1920]){try{await one(l,w)}catch(e){res.errors.push(label+': '+e);document.querySelector('#results').textContent=JSON.stringify(res,null,2)}}document.querySelector('#status').textContent='DONE';f.remove();document.querySelector('#results').textContent=JSON.stringify(res,null,2)})();
+</script>
