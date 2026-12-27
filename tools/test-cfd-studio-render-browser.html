@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>CFD Studio graphics audit</title><h1>Pixel and high-DPI verification</h1><p id="status">Running</p><pre id="results"></pre><div id="canvases" style="position:absolute;left:-2000px;top:0"></div>
+<script src="qa-render-baseline.js"></script><script>const old=window.CFDStudioRender;</script><script src="cfd-studio-render.js?v=5.0.1"></script>
+<script>
+const res={comparisons:[],errors:[],timings:[]},dpr=Object.getOwnPropertyDescriptor(window,'devicePixelRatio');
+function canvas(w,h){const c=document.createElement('canvas');c.style.width=w+'px';c.style.height=h+'px';document.querySelector('#canvases').append(c);return c}
+function snapshot(){const n=160,m=80,s={nx:n,ny:m,lx:2,ly:1,time:0,u:new Float32Array(n*m),v:new Float32Array(n*m),p:new Float32Array(n*m),omega:new Float32Array(n*m),mask:new Uint8Array(n*m),liquid:new Float32Array(n*m)};for(let j=0;j<m;j++)for(let i=0;i<n;i++){let k=j*n+i,x=i/n,y=j/m;s.u[k]=Math.sin(y*Math.PI);s.v[k]=.1*Math.sin(x*8);s.p[k]=8*(1-x);s.omega[k]=Math.cos(y*Math.PI);s.mask[k]=(x-.35)**2+(y-.4)**2<.025**2?1:0;s.liquid[k]=Math.max(0,Math.min(1,(.5+.15*Math.sin(2*Math.PI*x)-y)*80+.5));}return s}
+const s=snapshot();
+(async()=>{for(const w of [300,640,1000])for(const d of [1,2,3]){
+ Object.defineProperty(window,'devicePixelRatio',{configurable:true,value:d});const a=canvas(w,w/2),b=canvas(w,w/2),ra=new old.Renderer(a),rb=new CFDStudioRender.Renderer(b);
+ for(const field of ['speed','pressure','vorticity','liquid','mesh']){
+  const opts={field,vectors:field==='speed',streamlines:false,interfaceLine:true};ra.draw(s,opts);rb.draw(s,opts);
+  const x=a.getContext('2d').getImageData(0,0,a.width,a.height).data,y=b.getContext('2d').getImageData(0,0,b.width,b.height).data;let different=0;for(let k=0;k<x.length;k++)if(x[k]!==y[k])different++;
+  res.comparisons.push({w,d,field,different});if(different||a.width!==b.width||a.height!==b.height)res.errors.push({w,d,field,different});
+ }
+ const opts={field:'speed',vectors:false,streamlines:false,interfaceLine:false};
+ const measure=(r)=>{r.draw(s,opts);let start=performance.now();for(let j=0;j<30;j++)r.draw(s,opts);return performance.now()-start};
+ const t0=measure(ra),t1=measure(rb);res.timings.push({w,d,oldMs:t0,newMs:t1});a.remove();b.remove();await new Promise(r=>setTimeout(r,10));
+ }
+ if(dpr)Object.defineProperty(window,'devicePixelRatio',dpr);else delete window.devicePixelRatio;
+ document.querySelector('#status').textContent='DONE';document.querySelector('#results').textContent=JSON.stringify(res,null,2);
+})().catch(e=>{document.querySelector('#status').textContent='ERROR '+e;});
+</script></html>
