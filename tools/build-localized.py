@@ -17,6 +17,7 @@ REDIRECTS={'colaboradores.html','professores.html'}
 VOID=set('area base br col embed hr img input link meta param source track wbr'.split())
 DEFAULT_IMAGE=('images/collection/impinging-jet.jpg',960,540)
 IMAGES={
+ 'cfd-studio.html':('images/cfd-studio-social.png',1200,630),
  'cfd-multifasico-turbulencia.html':('images/collection/pipe-design.jpg',960,540),
  'erosao-desgaste-dutos.html':('images/collection/elbow-collisions.jpg',960,540),
  'scientific-machine-learning.html':('images/collection/pinn-architecture.webp',2400,1077),

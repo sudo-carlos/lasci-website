@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const root=fs.existsSync(path.join(__dirname,'../dist/cfd-studio-analysis.js'))?'../dist/':'../';
+const A=require(root+'cfd-studio-analysis.js'),S=require(root+'cfd-studio-solver.js'),R=require(root+'cfd-studio-render.js');
+let count=0;const test=(name,fn)=>{fn();console.log('PASS '+name);count++};
+const c={caseId:'obstacle',nx:48,ny:24,lx:2,ly:1,rho:1,nu:.02,U:1,inlet:'uniform',obstacles:[{shape:'circle',x:.36,y:.5,w:.15,h:.3}]};
+const sim=S.create(c),s=sim.step(8),cap=A.capture(s,c);
+test('portable config JSON round-trip',()=>assert.deepEqual(A.validateConfig(JSON.parse(JSON.stringify({version:1,config:c}))),c));
+test('invalid and extreme config rejected',()=>{for(const change of [{nx:999},{nu:0},{rho:'1'},{U:100},{caseId:'bad'},{lx:99},{obstacles:[{shape:'circle',x:0,y:0,w:.15,h:.3}]},{obstacles:[{shape:'circle',x:.5,y:.5,w:.15,h:.1}]}])assert.throws(()=>A.validateConfig({...c,...change}));});
+test('immutable capture',()=>{assert(cap);const v=s.u[0];s.u[0]=123;assert.equal(cap.snapshot.u[0],v);s.u[0]=v;c.obstacles[0].x=.4;assert.equal(cap.config.obstacles[0].x,.36);c.obstacles[0].x=.36});
+test('probe samples physical cell center, rejects solids',()=>{assert.equal(A.at(s,.36,.5),null);assert.equal(A.at(s,-.1,.5),null);const q=A.at(s,.01,.01);assert.equal(q.x,.5*s.lx/s.nx);assert.equal(q.y,.5*s.ly/s.ny);assert.equal(q.u,s.u[0]);assert.equal(q.time,s.time);});
+test('vertical and horizontal profiles preserve solid gaps and SI coordinates',()=>{const a=A.profile(s,'vertical',.36,'speed'),b=A.profile(s,'horizontal',.5,'pressure');assert.equal(a.length,s.ny);assert.equal(b.length,s.nx);assert(a.some(q=>q[1]===null));assert(b.some(q=>q[1]===null));assert.equal(a[0][0],.5*s.ly/s.ny);assert.equal(b[0][0],.5*s.lx/s.nx);});
+test('common field range includes both cases and retains zero symmetry',()=>{const b=sim.step(11);for(const f of ['speed','pressure','vorticity','u','v']){const x=R.fieldRange(s,f),y=R.fieldRange(b,f),z=A.commonRange(s,b,f,R.fieldRange);assert.equal(z.min,Math.min(x.min,y.min));assert.equal(z.max,Math.max(x.max,y.max));if(f!=='speed')assert.equal(z.min,-z.max);}});
+test('VTK geometry, cell-vector and scalar counts, and solid mask',()=>{const lines=A.vtk(s).trim().split('\n'),n=s.nx*s.ny;assert(lines.includes('DIMENSIONS 49 25 1'));assert(lines.includes('CELL_DATA '+n));let k=lines.indexOf('VECTORS velocity_m_s double')+1;assert.equal(lines[k].split(' ').length,3);assert(lines[k+n].startsWith('SCALARS'));for(const name of ['speed_m_s','pressure_Pa','vorticity_s_1','solid']){k=lines.findIndex(x=>x.startsWith('SCALARS '+name+' '))+2;const a=lines.slice(k,k+n).map(Number);assert.equal(a.length,n);assert(a.every(Number.isFinite));if(name==='solid')assert.deepEqual(a,Array.from(s.mask));}});
+test('identical physical target on two meshes with stable projection',()=>{for(const nx of [48,96]){const m=S.create({...c,caseId:'channel',obstacles:[],nx,ny:nx/2,inlet:'parabolic'});let z=m.snapshot();for(let i=0;i<1000&&z.time<.517-1e-12;i++)z=m.step(8,.517);assert(Math.abs(z.time-.517)<1e-12);assert(z.stable);assert(z.divRms<1e-6);assert.equal(m.step(8,.517).step,z.step);const next=m.step(1);assert(next.time>z.time);}});
+test('unbounded default solver remains deterministic',()=>{const a=S.create(c),b=S.create(c);assert.deepEqual(a.step(10),b.step(10,Infinity));});
+console.log(count+' analysis tests passed');
