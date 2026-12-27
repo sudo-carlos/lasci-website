@@ -303,3 +303,15 @@
 @media(min-width:1051px){#studioInterfaceCases{grid-template-columns:repeat(7,minmax(0,1fr))}}
 #studioInteractionSettings .studio-input{margin-top:10px}
 #studioInteractionPanel .studio-osc-metrics dd{overflow-wrap:anywhere}
+/* Eight interface cases: two even rows on wide displays. */
+@media(min-width:1051px){#studioInterfaceCases{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.studio-workspace:has(#studioPreset option[value="rayleigh-taylor"]:checked) #studioCanvas{width:min(100%,680px);aspect-ratio:1/1}
+#studioRTSettings .studio-input{margin-top:10px}
+#studioRTPanel .studio-osc-metrics dd{overflow-wrap:anywhere}
+#studioRTPanel .studio-metrics [hidden]{display:none!important}
+/* Nine interface cases: three balanced rows with room for translated labels. */
+#studioInterfaceCases{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:580px){#studioInterfaceCases{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#studioKHSettings .studio-input{margin-top:10px}
+#studioKHPanel .studio-osc-metrics dd{overflow-wrap:anywhere}
+#studioKHPanel .studio-metrics [hidden]{display:none!important}
